@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 import { upsertHubSpotContact } from "@/lib/hubspot"
+import { upsertAirtableLead } from "@/lib/airtable"
 
 // Called when the customer finishes the details steps, before they pick a
-// time in Calendly. Saves them as a HubSpot contact so the lead isn't lost
+// time. Also copies them into Airtable (Leads table) for dashboards. Saves them as a HubSpot contact so the lead isn't lost
 // if they close the calendar without booking.
 export async function POST(request: Request) {
   try {
@@ -11,12 +12,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Missing email or phone." }, { status: 400 })
     }
 
-    const contactId = await upsertHubSpotContact({
+    const lead = {
       customerName: String(body.customerName || ""),
       customerEmail: String(body.customerEmail),
       customerPhone: String(body.customerPhone),
       vehicle: body.vehicle,
-    })
+      leadSource: body.leadSource && typeof body.leadSource === "object" ? body.leadSource : null,
+    }
+    const [contactId] = await Promise.all([
+      upsertHubSpotContact(lead),
+      upsertAirtableLead({ ...lead, status: "Lead" }),
+    ])
 
     return NextResponse.json({ ok: true, synced: Boolean(contactId) })
   } catch (error) {

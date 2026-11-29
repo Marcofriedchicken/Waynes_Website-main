@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { X, Info, Check, ChevronLeft, ChevronRight, Clock } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { services } from "./services-section"
+import { getLeadSource } from "@/lib/lead-source"
 
 // How many days ahead customers can book
 const BOOKING_WINDOW_DAYS = 60
@@ -346,6 +347,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           appointmentTime: selectedSlot.time,
           totalAmount: calculateTotal(),
           overnight: Boolean(selectedSlot.overnight),
+          leadSource: getLeadSource(),
         }),
       })
       const result = await response.json().catch(() => null)
@@ -414,6 +416,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           customerName: name.trim(),
           customerEmail: email.trim(),
           customerPhone: phone.trim(),
+          leadSource: getLeadSource(),
           ...(step === 2
             ? { vehicle: { make: vehicleMake, model: vehicleModel, year: vehicleYear, type: vehicleType } }
             : {}),

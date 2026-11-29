@@ -11,6 +11,12 @@ type HubSpotContactInput = {
     year?: string
     type?: string
   }
+  // Where the visitor came from (QR code, Facebook, ...), see lib/lead-source.ts
+  leadSource?: {
+    source?: string
+    medium?: string
+    campaign?: string
+  } | null
 }
 
 type HubSpotDealInput = HubSpotContactInput & {
@@ -40,6 +46,40 @@ function getHeaders() {
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
   }
+}
+
+// Custom HubSpot properties for lead tracking. If they haven't been created in
+// HubSpot yet, the write is retried without them so no lead is ever lost.
+const TRACKING_KEYS = ["lead_source", "lead_medium", "lead_campaign"]
+
+function trackingProperties(input: HubSpotContactInput): Record<string, string> {
+  const src = input.leadSource
+  if (!src?.source) return {}
+  return {
+    lead_source: String(src.source).slice(0, 100),
+    lead_medium: String(src.medium || "").slice(0, 100),
+    lead_campaign: String(src.campaign || "").slice(0, 100),
+  }
+}
+
+/** Sends a create/update to HubSpot, retrying without tracking fields if HubSpot rejects them. */
+async function hubspotWrite(
+  url: string,
+  method: "POST" | "PATCH",
+  headers: Record<string, string>,
+  properties: Record<string, string | number>,
+) {
+  let res = await fetch(url, { method, headers, body: JSON.stringify({ properties }) })
+  let data = await res.json().catch(() => ({}))
+  const hasTracking = TRACKING_KEYS.some((k) => k in properties)
+  if (!res.ok && hasTracking && JSON.stringify(data).includes("PROPERTY_DOESNT_EXIST")) {
+    console.warn("⚠ HubSpot lead_source/lead_medium/lead_campaign properties missing — saving without them")
+    const stripped = Object.fromEntries(Object.entries(properties).filter(([k]) => !TRACKING_KEYS.includes(k)))
+    res = await fetch(url, { method, headers, body: JSON.stringify({ properties: stripped }) })
+    data = await res.json().catch(() => ({}))
+  }
+  if (!res.ok) console.error("✗ HubSpot write failed:", res.status, JSON.stringify(data))
+  return data as { id?: string }
 }
 
 function contactProperties(input: HubSpotContactInput) {
@@ -75,20 +115,20 @@ export async function upsertHubSpotContact(input: HubSpotContactInput): Promise<
     const existingId: string | undefined = searchData.results?.[0]?.id
 
     if (existingId) {
-      await fetch(`https://api.hubapi.com/crm/v3/objects/contacts/${existingId}`, {
-        method: "PATCH",
+      // Keep the source that first brought this person in; don't overwrite it.
+      await hubspotWrite(
+        `https://api.hubapi.com/crm/v3/objects/contacts/${existingId}`,
+        "PATCH",
         headers,
-        body: JSON.stringify({ properties: contactProperties(input) }),
-      })
+        contactProperties(input),
+      )
       return existingId
     }
 
-    const contactRes = await fetch("https://api.hubapi.com/crm/v3/objects/contacts", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ properties: contactProperties(input) }),
+    const contactData = await hubspotWrite("https://api.hubapi.com/crm/v3/objects/contacts", "POST", headers, {
+      ...contactProperties(input),
+      ...trackingProperties(input),
     })
-    const contactData = await contactRes.json()
     return contactData.id || null
   } catch (err) {
     console.error("HubSpot contact upsert failed:", err)
@@ -127,17 +167,13 @@ export async function syncBookingToHubSpot(input: HubSpotDealInput) {
       car_make: input.vehicle?.make || "",
       car_model: input.vehicle?.model || "",
       car_year: input.vehicle?.year || "",
+      ...trackingProperties(input),
     }
     if (input.appointmentStartIso) {
       properties.closedate = input.appointmentStartIso
     }
 
-    const dealRes = await fetch("https://api.hubapi.com/crm/v3/objects/deals", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ properties }),
-    })
-    const dealData = await dealRes.json()
+    const dealData = await hubspotWrite("https://api.hubapi.com/crm/v3/objects/deals", "POST", headers, properties)
 
     if (contactId && dealData.id) {
       await fetch(

@@ -3,6 +3,7 @@ import nodemailer from "nodemailer"
 import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
+import { addAirtableBooking } from "@/lib/airtable"
 import {
   appendBookingToSheet,
   generateBookingId,
@@ -43,6 +44,8 @@ type BookingPayload = {
   calendlyEventUri?: string
   calendlyInviteeUri?: string
   appointmentStartIso?: string | null
+  // Where the customer came from (QR code, Facebook, ...), see lib/lead-source.ts
+  leadSource?: { source?: string; medium?: string; campaign?: string } | null
 }
 
 const currency = (value: number) => `PHP ${value.toLocaleString()}`
@@ -162,7 +165,21 @@ async function syncToHubSpot(payload: BookingPayload, totalAmount = payload.tota
     (payload.appointmentDate && payload.appointmentTime
       ? new Date(`${payload.appointmentDate}T${payload.appointmentTime}:00+08:00`).toISOString()
       : null)
-  await syncBookingToHubSpot({ ...payload, totalAmount, appointmentStartIso })
+  const services = payload.serviceTitles ?? (payload.serviceTitle ? [payload.serviceTitle] : [])
+  await Promise.all([
+    syncBookingToHubSpot({ ...payload, totalAmount, appointmentStartIso }),
+    addAirtableBooking({
+      customerName: payload.customerName,
+      customerEmail: payload.customerEmail,
+      customerPhone: payload.customerPhone,
+      services: services.join(", "),
+      addons: (payload.addons || []).map((a) => a.name).join(", "),
+      totalAmount,
+      vehicle: payload.vehicle,
+      appointmentStartIso,
+      leadSource: payload.leadSource,
+    }),
+  ])
 }
 
 const CALENDLY_EVENT_PREFIX = "https://api.calendly.com/scheduled_events/"

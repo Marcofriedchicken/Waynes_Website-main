@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
+import { LeadSourceTracker } from '@/components/lead-source-tracker'
 
 const geist = Geist({ 
   subsets: ["latin"],
@@ -30,6 +31,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geist.variable} ${geistMono.variable} bg-background`}>
       <body className="font-sans antialiased bg-[#0A0A0A] text-white">
+        <LeadSourceTracker />
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
