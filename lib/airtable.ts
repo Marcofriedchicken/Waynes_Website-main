@@ -1,7 +1,7 @@
 // Copies website leads and bookings into the "Wayne's Detailing CRM" Airtable base.
 //   Leads table — one row per person (matched on Email). New website leads start at
 //                 Stage "New"; a booking moves them to "Paint check booked" or "Booked".
-//   Jobs table  — one row per booking (Status "Booked").
+//   Jobs table  — one row per booking (Status "Booked"), linked to the lead in its "Lead" field.
 //
 // Does nothing unless AIRTABLE_TOKEN and AIRTABLE_BASE_ID are set, and never
 // throws — a failed Airtable write must not break a lead or booking.
@@ -120,9 +120,9 @@ type LeadInput = {
  * Stage and Source of an existing lead are left alone, so a returning visitor
  * doesn't undo Wayne's follow-up progress. `booking` moves the Stage forward.
  */
-async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckDate?: string }) {
+async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckDate?: string }): Promise<string | null> {
   const cfg = config()
-  if (!cfg || !input.customerEmail) return
+  if (!cfg || !input.customerEmail) return null
   try {
     const existing = await findLeadByEmail(cfg.leadsTable, input.customerEmail)
     const fields: Record<string, unknown> = {
@@ -137,10 +137,10 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
     if (existing) {
       if (!existing.fields.Source && input.leadSource?.source) fields.Source = airtableSourceLabel(input.leadSource)
       await writeRecord(cfg.leadsTable, existing.id, fields, fields.Source ? [{ Source: FALLBACK_SOURCE }] : [])
-      return
+      return existing.id
     }
 
-    await writeRecord(
+    const created = await writeRecord(
       cfg.leadsTable,
       null,
       {
@@ -152,8 +152,10 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
       },
       [{ Source: FALLBACK_SOURCE }],
     )
+    return created?.id || null
   } catch (err) {
     console.error("✗ Airtable lead sync failed:", err)
+    return null
   }
 }
 
@@ -162,7 +164,10 @@ export async function upsertAirtableLead(input: LeadInput & { status?: string })
   await saveLead(input)
 }
 
-/** Adds the booking to Jobs and moves the person's Lead to "Paint check booked" / "Booked". */
+/**
+ * Moves the person's Lead to "Paint check booked" / "Booked", then adds the
+ * booking to Jobs linked to that lead (Jobs' "Lead" field).
+ */
 export async function addAirtableBooking(input: LeadInput & {
   services: string[]
   addons: string[]
@@ -188,11 +193,15 @@ export async function addAirtableBooking(input: LeadInput & {
     .join("\n")
 
   try {
-    await Promise.all([
-      writeRecord(
+    const leadId = await saveLead(input, {
+      stage: paintCheckOnly ? "Paint check booked" : "Booked",
+      paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
+    })
+    await writeRecord(
         cfg.jobsTable,
         null,
         {
+          ...(leadId ? { Lead: [leadId] } : {}),
           ...(date ? { Date: date } : {}),
           ...(mainService ? { Service: mainService } : {}),
           Price: input.totalAmount,
@@ -200,13 +209,8 @@ export async function addAirtableBooking(input: LeadInput & {
           Source: airtableSourceLabel(input.leadSource),
           Notes: notes,
         },
-        [{ Source: FALLBACK_SOURCE }, { Service: undefined }],
-      ),
-      saveLead(input, {
-        stage: paintCheckOnly ? "Paint check booked" : "Booked",
-        paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
-      }),
-    ])
+        [{ Source: FALLBACK_SOURCE }, { Service: undefined }, { Lead: undefined }],
+      )
   } catch (err) {
     console.error("✗ Airtable booking sync failed:", err)
   }
