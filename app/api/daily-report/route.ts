@@ -2,7 +2,7 @@ import { NextResponse } from "next/server"
 import nodemailer from "nodemailer"
 import { Resend } from "resend"
 
-// Daily report email, run by the Vercel cron in vercel.json at 8:00 AM Manila time (00:00 UTC).
+// Daily report email, run by the Vercel cron in vercel.json at 7:00 AM Manila time (23:00 UTC).
 // Pulls yesterday's new leads and bookings, plus today's appointments, from HubSpot.
 //
 // Env: HUBSPOT_ACCESS_TOKEN, CRON_SECRET (Vercel sends it automatically),
