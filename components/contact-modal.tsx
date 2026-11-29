@@ -4,6 +4,7 @@ import { type MouseEvent } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Phone, MessageCircle, Inbox, Gift } from "lucide-react"
 import { useContactModal } from "@/hooks/use-contact-modal"
+import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
 import { businessInfo } from "@/lib/site-info"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
 
@@ -18,14 +19,13 @@ function MessengerIcon({ className = "w-6 h-6" }: { className?: string }) {
 const contactOptions = [
   {
     id: "paint-check",
-    title: "Free paint check",
-    subtitle: `December promo · only ${decemberPromo.slots} slots`,
+    title: "Book December promo",
+    subtitle: `50% off packs + free paint check · ${decemberPromo.slots} slots`,
     icon: Gift,
     bgColor: "bg-[#ED0407]/20",
     iconColor: "text-[#ED0407]",
-    href: decemberPromo.formUrl,
-    target: "_blank",
-    rel: "noopener noreferrer",
+    href: "/#book",
+    target: "_self",
   },
   {
     id: "messenger",
@@ -78,6 +78,13 @@ export function ContactModal() {
   const visibleOptions = contactOptions.filter((option) => option.id !== "paint-check" || promoActive)
 
   const handleOptionClick = (event: MouseEvent<HTMLAnchorElement>, option: (typeof contactOptions)[number]) => {
+    if (option.id === "paint-check") {
+      event.preventDefault()
+      closeModal()
+      openBookingModal(PROMO_ADDON_ID)
+      return
+    }
+
     if (option.id === "viber") {
       event.preventDefault()
       window.location.href = option.href

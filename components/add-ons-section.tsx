@@ -14,6 +14,7 @@ const addOnDescriptions: Record<string, string> = {
   "water-spot-treatment": "Lifts stubborn mineral water spots from paint and glass.",
   "hydrophobic-treatment": "Water-repellent coating on glass so rain beads up and rolls right off.",
   "deluxe-interior-detail": "Deep interior clean of seats, carpets, panels and dashboard.",
+  "free-paint-check": "December promo: a free 10-minute check of your paint under a swirl light. No obligation.",
 }
 
 export type AddOnItem = {
@@ -127,7 +128,9 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                       {addon.promoDiscount && addon.originalPrice != null && addon.originalPrice !== addon.price && (
                         <span className="text-sm text-white/40 line-through">₱{addon.originalPrice.toLocaleString()}</span>
                       )}
-                      <span className="text-2xl font-black text-[#D4A843]">+₱{addon.price.toLocaleString()}</span>
+                      <span className="text-2xl font-black text-[#D4A843]">
+                        {addon.price === 0 ? "FREE" : `+₱${addon.price.toLocaleString()}`}
+                      </span>
                     </div>
                     {addon.durationMinutes > 0 && (
                       <p className="mt-1 flex items-center gap-1 text-xs text-white/50">

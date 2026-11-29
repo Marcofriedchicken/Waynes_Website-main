@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { Navbar } from "@/components/navbar"
 import { Hero } from "@/components/hero"
 import { PromoSection } from "@/components/promo-section"
@@ -17,6 +17,7 @@ import { Footer } from "@/components/footer"
 import { BookingModal } from "@/components/booking-modal"
 import { ContactModal } from "@/components/contact-modal"
 import { ContactModalProvider } from "@/hooks/use-contact-modal"
+import { BOOKING_HASH, OPEN_BOOKING_EVENT } from "@/lib/booking-events"
 
 export default function Home() {
   const [isBookingOpen, setIsBookingOpen] = useState(false)
@@ -31,7 +32,22 @@ export default function Home() {
     setIsBookingOpen(true)
   }
 
+  // Promo bar, promo section and contact popup open the form through this event;
+  // a link ending in #book opens it on arrival.
+  useEffect(() => {
+    const open = (event: Event) => {
+      const addOnId = (event as CustomEvent<{ addOnId?: string }>).detail?.addOnId
+      openBooking(undefined, typeof addOnId === "string" ? addOnId : undefined)
+    }
+    window.addEventListener(OPEN_BOOKING_EVENT, open)
+    if (window.location.hash === BOOKING_HASH) openBooking()
+    return () => window.removeEventListener(OPEN_BOOKING_EVENT, open)
+  }, [])
+
   const closeBooking = () => {
+    if (window.location.hash === BOOKING_HASH) {
+      history.replaceState(null, "", window.location.pathname + window.location.search)
+    }
     setIsBookingOpen(false)
     setSelectedServiceId(undefined)
     setSelectedAddOnId(undefined)

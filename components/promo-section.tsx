@@ -3,6 +3,7 @@
 import { motion } from "framer-motion"
 import { Gift, Search, Percent } from "lucide-react"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
+import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
 
 export function PromoSection() {
   const active = usePromoActive()
@@ -55,15 +56,14 @@ export function PromoSection() {
             </div>
 
             <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
-              <a
-                href={decemberPromo.formUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() => openBookingModal(PROMO_ADDON_ID)}
                 className="inline-flex justify-center px-8 py-4 rounded-xl bg-[#ED0407] text-white font-bold hover:bg-[#ED0407]/90 transition-colors shadow-lg shadow-[#ED0407]/20"
               >
-                Claim your free paint check
-              </a>
-              <p className="text-white/50 text-sm">Takes less than a minute to fill out.</p>
+                Book your December slot
+              </button>
+              <p className="text-white/50 text-sm">Pick your pack and time in about a minute.</p>
             </div>
           </div>
         </motion.div>

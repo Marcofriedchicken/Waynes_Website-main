@@ -39,6 +39,7 @@ export const ADDON_DURATIONS: Record<string, number> = {
   "Water Spot Treatment": 10,
   "Hydrophobic Treatment": 10,
   "Deluxe Interior Detail": 30,
+  "Free Paint Check": 10,
 }
 
 export const SERVICE_DURATIONS: Record<string, number> = {
