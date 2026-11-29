@@ -1,7 +1,8 @@
 // Copies website leads and bookings into the "Wayne's Detailing CRM" Airtable base.
 //   Leads table — one row per person (matched on Email). New website leads start at
 //                 Stage "New"; a booking moves them to "Paint check booked" or "Booked".
-//   Jobs table  — one row per booking (Status "Booked"), linked to the lead in its "Lead" field.
+//   Customers   — added on their first booking (matched on phone number).
+//   Jobs table  — one row per booking (Status "Booked"), linked to its Lead and Customer.
 //
 // Does nothing unless AIRTABLE_TOKEN and AIRTABLE_BASE_ID are set, and never
 // throws — a failed Airtable write must not break a lead or booking.
@@ -23,6 +24,7 @@ function config() {
     baseId,
     leadsTable: process.env.AIRTABLE_LEADS_TABLE || "Leads",
     jobsTable: process.env.AIRTABLE_JOBS_TABLE || process.env.AIRTABLE_BOOKINGS_TABLE || "Jobs",
+    customersTable: process.env.AIRTABLE_CUSTOMERS_TABLE || "Customers",
   }
 }
 
@@ -39,6 +41,14 @@ export function airtableSourceLabel(src: LeadSourceInput): string {
   if (source.startsWith("youtube")) return "YouTube"
   if (source === "qr") return "QR code"
   return FALLBACK_SOURCE
+}
+
+/** Maps the tracking tag to the Customers table's "How they found us" options. */
+function howTheyFoundUs(src: LeadSourceInput): string {
+  const label = airtableSourceLabel(src)
+  if (label === "FB group" || label === "Facebook page") return "Facebook"
+  if (label === "Instagram" || label === "TikTok" || label === "Google") return label
+  return "Website"
 }
 
 function describeSource(src: LeadSourceInput) {
@@ -105,6 +115,37 @@ async function findLeadByEmail(table: string, email: string): Promise<{ id: stri
     return null
   }
   return (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0] || null
+}
+
+/** Finds a customer by phone (last 10 digits, so 0917… and +63917… match) or adds them. */
+async function saveCustomer(input: LeadInput): Promise<string | null> {
+  const cfg = config()
+  if (!cfg) return null
+  try {
+    const digits = (input.customerPhone || "").replace(/\D/g, "").slice(-10)
+    if (digits.length >= 7) {
+      const formula = encodeURIComponent(`RIGHT(REGEX_REPLACE({Phone}&'','[^0-9]',''),10)='${digits}'`)
+      const res = await request("GET", `${encodeURIComponent(cfg.customersTable)}?maxRecords=1&filterByFormula=${formula}`)
+      const found = res.ok ? (res.data as { records?: { id: string }[] }).records?.[0] : undefined
+      if (found) return found.id
+      if (!res.ok) console.error(`✗ Airtable ${cfg.customersTable} lookup failed:`, res.status, JSON.stringify(res.data))
+    }
+    const created = await writeRecord(
+      cfg.customersTable,
+      null,
+      {
+        Name: input.customerName,
+        Phone: input.customerPhone,
+        "How they found us": howTheyFoundUs(input.leadSource),
+        Notes: `Added automatically from a website booking. Email: ${input.customerEmail}`,
+      },
+      [{ "How they found us": "Website" }, { "How they found us": undefined }],
+    )
+    return created?.id || null
+  } catch (err) {
+    console.error("✗ Airtable customer sync failed:", err)
+    return null
+  }
 }
 
 type LeadInput = {
@@ -193,15 +234,19 @@ export async function addAirtableBooking(input: LeadInput & {
     .join("\n")
 
   try {
-    const leadId = await saveLead(input, {
-      stage: paintCheckOnly ? "Paint check booked" : "Booked",
-      paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
-    })
+    const [leadId, customerId] = await Promise.all([
+      saveLead(input, {
+        stage: paintCheckOnly ? "Paint check booked" : "Booked",
+        paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
+      }),
+      saveCustomer(input),
+    ])
     await writeRecord(
         cfg.jobsTable,
         null,
         {
           ...(leadId ? { Lead: [leadId] } : {}),
+          ...(customerId ? { Customer: [customerId] } : {}),
           ...(date ? { Date: date } : {}),
           ...(mainService ? { Service: mainService } : {}),
           Price: input.totalAmount,
@@ -209,7 +254,7 @@ export async function addAirtableBooking(input: LeadInput & {
           Source: airtableSourceLabel(input.leadSource),
           Notes: notes,
         },
-        [{ Source: FALLBACK_SOURCE }, { Service: undefined }, { Lead: undefined }],
+        [{ Source: FALLBACK_SOURCE }, { Service: undefined }, { Lead: undefined, Customer: undefined }],
       )
   } catch (err) {
     console.error("✗ Airtable booking sync failed:", err)
