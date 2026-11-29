@@ -109,18 +109,21 @@ export async function upsertHubSpotContact(input: HubSpotContactInput): Promise<
       headers,
       body: JSON.stringify({
         filterGroups: [{ filters: [{ propertyName: "email", operator: "EQ", value: input.customerEmail }] }],
+        properties: ["email", "lead_source"],
       }),
     })
     const searchData = await searchRes.json()
     const existingId: string | undefined = searchData.results?.[0]?.id
+    const existingSource: string | null | undefined = searchData.results?.[0]?.properties?.lead_source
 
     if (existingId) {
-      // Keep the source that first brought this person in; don't overwrite it.
+      // Keep the source that first brought this person in; only fill it if it's blank
+      // (e.g. contacts created before tracking started).
       await hubspotWrite(
         `https://api.hubapi.com/crm/v3/objects/contacts/${existingId}`,
         "PATCH",
         headers,
-        contactProperties(input),
+        existingSource ? contactProperties(input) : { ...contactProperties(input), ...trackingProperties(input) },
       )
       return existingId
     }
