@@ -3,7 +3,7 @@ import nodemailer from "nodemailer"
 import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
-import { addAirtableBooking } from "@/lib/airtable"
+import { addAirtableBooking, airtableSourceLabel } from "@/lib/airtable"
 import {
   appendBookingToSheet,
   generateBookingId,
@@ -375,14 +375,27 @@ export async function POST(request: Request) {
       ${emailShellEnd}
     `
 
+    // Where the customer came from, e.g. "QR code (qr / flyer / december_promo)".
+    // Tag values come from the link, so they're escaped before going into the email.
+    const escapeHtml = (v: string) =>
+      v.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!)
+    const sourceTag = [payload.leadSource?.source, payload.leadSource?.medium, payload.leadSource?.campaign]
+      .filter(Boolean)
+      .map((v) => String(v).slice(0, 60))
+      .join(" / ")
+    const sourceLabel = payload.leadSource?.source ? airtableSourceLabel(payload.leadSource) : "Unknown"
+    const sourceLine = sourceTag ? `${sourceLabel} (${sourceTag})` : sourceLabel
+
     const ownerHtml = `
       ${emailShellStart}
             <p style="margin:0; color:#D4A843; font-size:12px; letter-spacing:0.12em; text-transform:uppercase; font-weight:700;">New Booking Alert</p>
             <h2 style="margin:8px 0 0; color:#FFFFFF; font-size:28px; line-height:1.2;">${payload.serviceTitle}</h2>
             <p style="margin:8px 0 0; color:#D1D5DB; font-size:14px;">Customer: ${payload.customerName || "N/A"} · ${payload.customerPhone} · ${payload.customerEmail}</p>
+            <p style="margin:8px 0 0; color:#D4A843; font-size:14px; font-weight:700;">Lead source: ${escapeHtml(sourceLine)}</p>
           </div>
           <div style="padding:20px;">
             <div style="border:1px solid #2F2F2F; border-radius:12px; padding:16px; background:#0F0F0F;">
+              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Lead source:</strong> ${escapeHtml(sourceLine)}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
@@ -503,7 +516,7 @@ export async function POST(request: Request) {
     )
     const ownerEmail = ownerEmails.join(", ")
     const customerSubject = "Booking Confirmation - Wayne's Detailing"
-    const ownerSubject = `New Booking: ${payload.serviceTitle} - ${payload.customerName || payload.customerPhone}`
+    const ownerSubject = `New Booking: ${payload.serviceTitle} - ${payload.customerName || payload.customerPhone} (via ${sourceLabel})`
     const customerText = `WAYNE'S DETAILING\nGET IT DONE\n\nBOOKING CONFIRMED\n\nThank you, ${payload.customerName || "there"}.\nYour appointment has been successfully scheduled.\n\n${bookingText}\n\nQuestions? Reply to this email or call 0917-376-3348.`
 
     let emailSent = false
