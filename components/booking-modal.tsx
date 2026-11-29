@@ -80,7 +80,7 @@ const stepTitles: Record<Step, { title: string; subtitle: string }> = {
 }
 
 const vehicleMakes = [
-  "Select make", "Audi", "BMW", "Chevrolet", "Ford", "Honda", "Hyundai",
+  "Select brand", "Audi", "BMW", "Chevrolet", "Ford", "Honda", "Hyundai",
   "Isuzu", "Kia", "Mazda", "Mercedes-Benz", "Mitsubishi", "Nissan",
   "Subaru", "Suzuki", "Toyota", "Volkswagen", "Other",
 ]
@@ -257,7 +257,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     return `${hours} hr${hours > 1 ? "s" : ""} ${minutes} mins`
   }
 
-  const vehicleLabel = [vehicleMake !== "Select make" ? vehicleMake : "", vehicleModel, vehicleYear]
+  const vehicleLabel = [vehicleMake !== "Select brand" ? vehicleMake : "", vehicleModel, vehicleYear]
     .filter(Boolean)
     .join(" ")
 
@@ -397,7 +397,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           (selectedServices.length > 0 || bookedAddOns.length > 0) &&
           !serviceUnavailable &&
           vehicleMake !== "" &&
-          vehicleMake !== "Select make" &&
+          vehicleMake !== "Select brand" &&
           vehicleType !== ""
         )
       default:
@@ -714,7 +714,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-bold text-gray-700 tracking-wider mb-2">
-                            MAKE <span className="text-red-500">*</span>
+                            BRAND <span className="text-red-500">*</span>
                           </label>
                           <select
                             value={vehicleMake}
