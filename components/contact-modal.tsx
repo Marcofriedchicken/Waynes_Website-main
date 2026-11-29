@@ -4,7 +4,7 @@ import { type MouseEvent } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Phone, MessageCircle, Inbox, Gift } from "lucide-react"
 import { useContactModal } from "@/hooks/use-contact-modal"
-import { openBookingModal } from "@/lib/booking-events"
+import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
 import { businessInfo } from "@/lib/site-info"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
 
@@ -81,7 +81,7 @@ export function ContactModal() {
     if (option.id === "paint-check") {
       event.preventDefault()
       closeModal()
-      openBookingModal()
+      openBookingModal(PROMO_ADDON_ID)
       return
     }
 

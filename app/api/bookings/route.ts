@@ -93,6 +93,7 @@ const ADDON_DURATIONS: Record<string, number> = {
   "Water Spot Treatment": 10,
   "Hydrophobic Treatment": 10,
   "Deluxe Interior Detail": 30,
+  "Free Paint Check": 10,
 }
 
 function normalizeAddonName(addonName: string) {

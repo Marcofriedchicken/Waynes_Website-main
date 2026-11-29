@@ -1,13 +1,14 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { DECEMBER_PROMO_ENDS_AT, DECEMBER_PROMO_SLOTS } from "./promo-config"
 
 // December promo. Everything promo-related on the site reads from here.
 // Promo buttons open the booking form (see lib/booking-events.ts).
 // After `endsAt` the banner, promo card and popup option hide themselves.
 export const decemberPromo = {
-  endsAt: "2026-12-31T23:59:59+08:00", // Manila time
-  slots: 20,
+  endsAt: DECEMBER_PROMO_ENDS_AT, // Manila time
+  slots: DECEMBER_PROMO_SLOTS,
 }
 
 export function usePromoActive() {

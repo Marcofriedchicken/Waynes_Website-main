@@ -6,6 +6,7 @@ import { X, Info, Check, ChevronLeft, ChevronRight, Clock } from "lucide-react"
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover"
 import { services } from "./services-section"
 import { getLeadSource } from "@/lib/lead-source"
+import { PROMO_ADDON_ID } from "@/lib/booking-events"
 
 // How many days ahead customers can book
 const BOOKING_WINDOW_DAYS = 60
@@ -209,6 +210,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   // An add-on is allowed if any picked service allows it
   const isAddOnAllowed = (id: string) => {
     if (allAddOns.find((a) => a.id === id)?.kind === "merch") return true
+    if (id === PROMO_ADDON_ID) return true // free paint check goes with anything
     if (selectedServices.length === 0) return true
     return selectedServices.some((sid) => {
       const allowed = addOnVisibilityByService[sid]

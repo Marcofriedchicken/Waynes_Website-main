@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react"
 import { X } from "lucide-react"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
-import { openBookingModal } from "@/lib/booking-events"
+import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
 
 const DISMISS_KEY = "promo-banner-dismissed-dec-2026"
 
@@ -30,7 +30,7 @@ export function PromoBanner() {
     <div className="relative bg-[#ED0407] text-white">
       <button
         type="button"
-        onClick={openBookingModal}
+        onClick={() => openBookingModal(PROMO_ADDON_ID)}
         className="block w-full px-10 py-2 text-center text-xs sm:text-sm font-semibold hover:bg-black/10 transition-colors"
       >
         <span aria-hidden="true">🎁 </span>

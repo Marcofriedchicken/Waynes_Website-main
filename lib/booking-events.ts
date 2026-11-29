@@ -5,11 +5,14 @@
 export const OPEN_BOOKING_EVENT = "wd:open-booking"
 export const BOOKING_HASH = "#book"
 
-export function openBookingModal() {
+/** Opens the booking form, optionally with an add-on (e.g. "free-paint-check") already picked. */
+export function openBookingModal(addOnId?: string) {
   if (typeof window === "undefined") return
   if (window.location.pathname !== "/") {
     window.location.href = "/" + BOOKING_HASH
     return
   }
-  window.dispatchEvent(new Event(OPEN_BOOKING_EVENT))
+  window.dispatchEvent(new CustomEvent(OPEN_BOOKING_EVENT, { detail: { addOnId } }))
 }
+
+export const PROMO_ADDON_ID = "free-paint-check"

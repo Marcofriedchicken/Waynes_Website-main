@@ -3,7 +3,7 @@
 import { motion } from "framer-motion"
 import { Gift, Search, Percent } from "lucide-react"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
-import { openBookingModal } from "@/lib/booking-events"
+import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
 
 export function PromoSection() {
   const active = usePromoActive()
@@ -58,7 +58,7 @@ export function PromoSection() {
             <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
               <button
                 type="button"
-                onClick={openBookingModal}
+                onClick={() => openBookingModal(PROMO_ADDON_ID)}
                 className="inline-flex justify-center px-8 py-4 rounded-xl bg-[#ED0407] text-white font-bold hover:bg-[#ED0407]/90 transition-colors shadow-lg shadow-[#ED0407]/20"
               >
                 Book your December slot

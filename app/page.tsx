@@ -35,9 +35,12 @@ export default function Home() {
   // Promo bar, promo section and contact popup open the form through this event;
   // a link ending in #book opens it on arrival.
   useEffect(() => {
-    const open = () => openBooking()
+    const open = (event: Event) => {
+      const addOnId = (event as CustomEvent<{ addOnId?: string }>).detail?.addOnId
+      openBooking(undefined, typeof addOnId === "string" ? addOnId : undefined)
+    }
     window.addEventListener(OPEN_BOOKING_EVENT, open)
-    if (window.location.hash === BOOKING_HASH) open()
+    if (window.location.hash === BOOKING_HASH) openBooking()
     return () => window.removeEventListener(OPEN_BOOKING_EVENT, open)
   }, [])
 

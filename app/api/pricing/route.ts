@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { FREE_PAINT_CHECK, isDecemberPromoActive } from '@/lib/promo-config'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -189,6 +190,23 @@ export async function GET() {
         promo_end_date: promo?.end_date || null,
       }
     })
+
+    // December promo: offer the free paint check as a bookable ₱0 add-on
+    if (isDecemberPromoActive(now) && !addOnsWithPricing.some(a => a.slug === FREE_PAINT_CHECK.slug)) {
+      addOnsWithPricing.unshift({
+        id: FREE_PAINT_CHECK.slug,
+        slug: FREE_PAINT_CHECK.slug,
+        name: FREE_PAINT_CHECK.name,
+        price: 0,
+        effective_price: 0,
+        duration_minutes: FREE_PAINT_CHECK.durationMinutes,
+        active_promo_label: null,
+        active_promo_discount: null,
+        active_promo_discount_type: null,
+        promo_label: null,
+        promo_end_date: null,
+      })
+    }
 
     // Build shop items with promo pricing
     const shopItemsWithPricing = shopItems.map(item => {
