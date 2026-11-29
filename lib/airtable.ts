@@ -1,14 +1,18 @@
-// Copies leads and bookings into Airtable for dashboards.
+// Copies website leads and bookings into the "Wayne's Detailing CRM" Airtable base.
+//   Leads table — one row per person (matched on Email). New website leads start at
+//                 Stage "New"; a booking moves them to "Paint check booked" or "Booked".
+//   Jobs table  — one row per booking (Status "Booked").
+//
 // Does nothing unless AIRTABLE_TOKEN and AIRTABLE_BASE_ID are set, and never
 // throws — a failed Airtable write must not break a lead or booking.
-//
-// Tables (names can be changed with the env vars below):
-//   Leads    — one row per person (matched on Email); Status goes Lead -> Booked
-//   Bookings — one row per booking
+// Table names can be changed with AIRTABLE_LEADS_TABLE / AIRTABLE_JOBS_TABLE.
 
 type LeadSourceInput = { source?: string; medium?: string; campaign?: string } | null | undefined
+type Vehicle = { make?: string; model?: string; year?: string; type?: string }
 
 const API = "https://api.airtable.com/v0"
+const PAINT_CHECK = "Free Paint Check"
+const FALLBACK_SOURCE = "Website form"
 
 function config() {
   const token = process.env.AIRTABLE_TOKEN
@@ -18,102 +22,192 @@ function config() {
     token,
     baseId,
     leadsTable: process.env.AIRTABLE_LEADS_TABLE || "Leads",
-    bookingsTable: process.env.AIRTABLE_BOOKINGS_TABLE || "Bookings",
+    jobsTable: process.env.AIRTABLE_JOBS_TABLE || process.env.AIRTABLE_BOOKINGS_TABLE || "Jobs",
   }
 }
 
-function sourceFields(src: LeadSourceInput) {
-  return {
-    Source: src?.source || "unknown",
-    Medium: src?.medium || "",
-    Campaign: src?.campaign || "",
+/** Maps the website's tracking tag to the "Source" options used in the base. */
+export function airtableSourceLabel(src: LeadSourceInput): string {
+  const source = (src?.source || "").toLowerCase()
+  const medium = (src?.medium || "").toLowerCase()
+  if (source === "facebook" || source.includes("facebook.com") || source === "fb" || source === "m.facebook.com") {
+    return medium === "group" ? "FB group" : "Facebook page"
   }
+  if (source.startsWith("instagram") || source === "ig") return "Instagram"
+  if (source.startsWith("tiktok")) return "TikTok"
+  if (source.includes("google")) return "Google"
+  if (source.startsWith("youtube")) return "YouTube"
+  if (source === "qr") return "QR code"
+  return FALLBACK_SOURCE
 }
 
-async function airtableRequest(method: "POST" | "PATCH", table: string, body: unknown) {
-  const cfg = config()
-  if (!cfg) return
-  try {
-    const res = await fetch(`${API}/${cfg.baseId}/${encodeURIComponent(table)}`, {
-      method,
-      headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      console.error(`✗ Airtable ${table} write failed:`, res.status, await res.text())
-    }
-  } catch (err) {
-    console.error(`✗ Airtable ${table} write failed:`, err)
-  }
+function describeSource(src: LeadSourceInput) {
+  if (!src?.source) return "unknown"
+  return [src.source, src.medium, src.campaign].filter(Boolean).join(" / ")
 }
 
-/** Adds or updates the person in the Leads table. */
-export async function upsertAirtableLead(input: {
+function vehicleText(v?: Vehicle) {
+  return [v?.year, v?.make, v?.model].filter(Boolean).join(" ") + (v?.type ? ` (${v.type})` : "")
+}
+
+/** Manila calendar date (YYYY-MM-DD) and time (h:mm AM) of an ISO timestamp. */
+function manilaDateTime(iso?: string | null) {
+  if (!iso) return { date: "", time: "" }
+  const d = new Date(iso)
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(d)
+  const time = d.toLocaleTimeString("en-US", { timeZone: "Asia/Manila", hour: "numeric", minute: "2-digit" })
+  return { date, time }
+}
+
+async function request(method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
+  const cfg = config()!
+  const res = await fetch(`${API}/${cfg.baseId}/${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store",
+  })
+  const data = await res.json().catch(() => ({}))
+  return { ok: res.ok, status: res.status, data }
+}
+
+/**
+ * Creates or updates one record. If Airtable rejects a select value it doesn't
+ * know (e.g. a brand-new Source), retries with the safe fallback values.
+ */
+async function writeRecord(
+  table: string,
+  recordId: string | null,
+  fields: Record<string, unknown>,
+  fallbacks: Record<string, unknown>[],
+) {
+  const path = recordId ? `${encodeURIComponent(table)}/${recordId}` : encodeURIComponent(table)
+  const method = recordId ? "PATCH" : "POST"
+  let res = await request(method, path, { fields, typecast: true })
+  // Apply fallbacks one step at a time (undefined = drop the field) while Airtable says 422
+  let current = fields
+  for (const fallback of fallbacks) {
+    if (res.ok || res.status !== 422) break
+    current = { ...current, ...fallback }
+    for (const [k, v] of Object.entries(current)) if (v === undefined) delete current[k]
+    res = await request(method, path, { fields: current, typecast: true })
+  }
+  if (!res.ok) console.error(`✗ Airtable ${table} write failed:`, res.status, JSON.stringify(res.data))
+  return res.ok ? (res.data as { id?: string }) : null
+}
+
+async function findLeadByEmail(table: string, email: string): Promise<{ id: string; fields: Record<string, unknown> } | null> {
+  const safe = email.trim().toLowerCase().replace(/\\/g, "\\\\").replace(/'/g, "\\'")
+  const formula = encodeURIComponent(`LOWER({Email})='${safe}'`)
+  const res = await request("GET", `${encodeURIComponent(table)}?maxRecords=1&filterByFormula=${formula}`)
+  if (!res.ok) {
+    console.error(`✗ Airtable ${table} lookup failed:`, res.status, JSON.stringify(res.data))
+    return null
+  }
+  return (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0] || null
+}
+
+type LeadInput = {
   customerName: string
   customerEmail: string
   customerPhone: string
-  vehicle?: { make?: string; model?: string; year?: string; type?: string }
+  vehicle?: Vehicle
   leadSource?: LeadSourceInput
-  status: "Lead" | "Booked"
-}) {
+}
+
+/**
+ * Adds the person to Leads (Stage "New"), or updates their contact details.
+ * Stage and Source of an existing lead are left alone, so a returning visitor
+ * doesn't undo Wayne's follow-up progress. `booking` moves the Stage forward.
+ */
+async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckDate?: string }) {
   const cfg = config()
   if (!cfg || !input.customerEmail) return
+  try {
+    const existing = await findLeadByEmail(cfg.leadsTable, input.customerEmail)
+    const fields: Record<string, unknown> = {
+      Name: input.customerName,
+      Phone: input.customerPhone,
+    }
+    const vehicle = vehicleText(input.vehicle)
+    if (vehicle) fields.Vehicle = vehicle
+    if (booking) fields.Stage = booking.stage
+    if (booking?.paintCheckDate) fields["Paint check date"] = booking.paintCheckDate
 
-  const vehicle = [input.vehicle?.year, input.vehicle?.make, input.vehicle?.model].filter(Boolean).join(" ")
-  const fields: Record<string, string> = {
-    Name: input.customerName,
-    Email: input.customerEmail.trim().toLowerCase(),
-    Phone: input.customerPhone,
-    Status: input.status,
-    "Last Activity": new Date().toISOString(),
+    if (existing) {
+      if (!existing.fields.Source && input.leadSource?.source) fields.Source = airtableSourceLabel(input.leadSource)
+      await writeRecord(cfg.leadsTable, existing.id, fields, fields.Source ? [{ Source: FALLBACK_SOURCE }] : [])
+      return
+    }
+
+    await writeRecord(
+      cfg.leadsTable,
+      null,
+      {
+        ...fields,
+        Email: input.customerEmail.trim().toLowerCase(),
+        Stage: booking?.stage || "New",
+        Source: airtableSourceLabel(input.leadSource),
+        Notes: `Came in through the website booking form. Tracking: ${describeSource(input.leadSource)}.`,
+      },
+      [{ Source: FALLBACK_SOURCE }],
+    )
+  } catch (err) {
+    console.error("✗ Airtable lead sync failed:", err)
   }
-  if (vehicle) fields.Vehicle = vehicle
-  if (input.vehicle?.type) fields["Vehicle Type"] = input.vehicle.type
-  // Only tag the source on a lead's first save (status Lead) so a later
-  // untagged visit doesn't overwrite the QR/ad that brought them in.
-  if (input.status === "Lead" && input.leadSource?.source) Object.assign(fields, sourceFields(input.leadSource))
-
-  await airtableRequest("PATCH", cfg.leadsTable, {
-    performUpsert: { fieldsToMergeOn: ["Email"] },
-    typecast: true,
-    records: [{ fields }],
-  })
 }
 
-/** Adds one row to the Bookings table and marks the person as Booked in Leads. */
-export async function addAirtableBooking(input: {
-  bookingId?: string
-  customerName: string
-  customerEmail: string
-  customerPhone: string
-  services: string
-  addons: string
+/** Called after step 1/2 of the booking form (before a time is picked). */
+export async function upsertAirtableLead(input: LeadInput & { status?: string }) {
+  await saveLead(input)
+}
+
+/** Adds the booking to Jobs and moves the person's Lead to "Paint check booked" / "Booked". */
+export async function addAirtableBooking(input: LeadInput & {
+  services: string[]
+  addons: string[]
   totalAmount: number
-  vehicle?: { make?: string; model?: string; year?: string; type?: string }
   appointmentStartIso?: string | null
-  leadSource?: LeadSourceInput
 }) {
   const cfg = config()
   if (!cfg) return
 
-  const vehicle = [input.vehicle?.year, input.vehicle?.make, input.vehicle?.model].filter(Boolean).join(" ")
-  const fields: Record<string, string | number> = {
-    "Booking ID": input.bookingId || "",
-    "Booked At": new Date().toISOString(),
-    Name: input.customerName,
-    Email: input.customerEmail.trim().toLowerCase(),
-    Phone: input.customerPhone,
-    Services: input.services,
-    "Add-ons": input.addons,
-    "Total (PHP)": input.totalAmount,
-    Vehicle: vehicle,
-    "Vehicle Type": input.vehicle?.type || "",
-    ...sourceFields(input.leadSource),
-  }
-  if (input.appointmentStartIso) fields.Appointment = input.appointmentStartIso
+  const paintCheckOnly = input.services.length === 0 && input.addons.length > 0 && input.addons.every((a) => a === PAINT_CHECK)
+  const { date, time } = manilaDateTime(input.appointmentStartIso)
+  const everything = [...input.services, ...input.addons]
+  const mainService = input.services[0] || input.addons[0] || ""
 
-  await Promise.all([
-    airtableRequest("POST", cfg.bookingsTable, { typecast: true, records: [{ fields }] }),
-    upsertAirtableLead({ ...input, status: "Booked" }),
-  ])
+  const notes = [
+    `Website booking${time ? ` at ${time}` : ""}.`,
+    `Customer: ${input.customerName} · ${input.customerPhone} · ${input.customerEmail}`,
+    vehicleText(input.vehicle) ? `Vehicle: ${vehicleText(input.vehicle)}` : "",
+    `Booked: ${everything.join(", ") || "—"}`,
+    `Tracking: ${describeSource(input.leadSource)}`,
+  ]
+    .filter(Boolean)
+    .join("\n")
+
+  try {
+    await Promise.all([
+      writeRecord(
+        cfg.jobsTable,
+        null,
+        {
+          ...(date ? { Date: date } : {}),
+          ...(mainService ? { Service: mainService } : {}),
+          Price: input.totalAmount,
+          Status: "Booked",
+          Source: airtableSourceLabel(input.leadSource),
+          Notes: notes,
+        },
+        [{ Source: FALLBACK_SOURCE }, { Service: undefined }],
+      ),
+      saveLead(input, {
+        stage: paintCheckOnly ? "Paint check booked" : "Booked",
+        paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
+      }),
+    ])
+  } catch (err) {
+    console.error("✗ Airtable booking sync failed:", err)
+  }
 }
