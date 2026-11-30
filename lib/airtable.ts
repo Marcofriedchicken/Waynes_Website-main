@@ -127,7 +127,11 @@ async function saveCustomer(input: LeadInput): Promise<string | null> {
       const formula = encodeURIComponent(`RIGHT(REGEX_REPLACE({Phone}&'','[^0-9]',''),10)='${digits}'`)
       const res = await request("GET", `${encodeURIComponent(cfg.customersTable)}?maxRecords=1&filterByFormula=${formula}`)
       const found = res.ok ? (res.data as { records?: { id: string }[] }).records?.[0] : undefined
-      if (found) return found.id
+      if (found) {
+        const consent = consentFields(input)
+        if (Object.keys(consent).length > 0) await writeRecord(cfg.customersTable, found.id, consent, [])
+        return found.id
+      }
       if (!res.ok) console.error(`✗ Airtable ${cfg.customersTable} lookup failed:`, res.status, JSON.stringify(res.data))
     }
     const created = await writeRecord(
@@ -138,8 +142,9 @@ async function saveCustomer(input: LeadInput): Promise<string | null> {
         Phone: input.customerPhone,
         "How they found us": howTheyFoundUs(input.leadSource),
         Notes: `Added automatically from a website booking. Email: ${input.customerEmail}`,
+        ...consentFields(input),
       },
-      [{ "How they found us": "Website" }, { "How they found us": undefined }],
+      [{ "How they found us": "Website" }, { "How they found us": undefined }, NO_CONSENT],
     )
     return created?.id || null
   } catch (err) {
@@ -154,7 +159,18 @@ type LeadInput = {
   customerPhone: string
   vehicle?: Vehicle
   leadSource?: LeadSourceInput
+  // The optional "send me reminders and promos" checkbox; undefined = not asked
+  marketingConsent?: boolean
 }
+
+/** "Marketing consent" + "Consent date" fields (Leads and Customers). Latest answer wins. */
+function consentFields(input: LeadInput): Record<string, unknown> {
+  if (typeof input.marketingConsent !== "boolean") return {}
+  return { "Marketing consent": input.marketingConsent, "Consent date": new Date().toISOString() }
+}
+
+// Fallback that drops the consent fields if a table doesn't have them
+const NO_CONSENT = { "Marketing consent": undefined, "Consent date": undefined }
 
 /**
  * Adds the person to Leads (Stage "New"), or updates their contact details.
@@ -169,6 +185,7 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
     const fields: Record<string, unknown> = {
       Name: input.customerName,
       Phone: input.customerPhone,
+      ...consentFields(input),
     }
     const vehicle = vehicleText(input.vehicle)
     if (vehicle) fields.Vehicle = vehicle
@@ -177,7 +194,7 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
 
     if (existing) {
       if (!existing.fields.Source && input.leadSource?.source) fields.Source = airtableSourceLabel(input.leadSource)
-      await writeRecord(cfg.leadsTable, existing.id, fields, fields.Source ? [{ Source: FALLBACK_SOURCE }] : [])
+      await writeRecord(cfg.leadsTable, existing.id, fields, fields.Source ? [{ Source: FALLBACK_SOURCE }, NO_CONSENT] : [NO_CONSENT])
       return existing.id
     }
 
@@ -191,7 +208,7 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
         Source: airtableSourceLabel(input.leadSource),
         Notes: `Came in through the website booking form. Tracking: ${describeSource(input.leadSource)}.`,
       },
-      [{ Source: FALLBACK_SOURCE }],
+      [{ Source: FALLBACK_SOURCE }, NO_CONSENT],
     )
     return created?.id || null
   } catch (err) {

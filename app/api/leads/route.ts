@@ -18,6 +18,7 @@ export async function POST(request: Request) {
       customerPhone: String(body.customerPhone),
       vehicle: body.vehicle,
       leadSource: body.leadSource && typeof body.leadSource === "object" ? body.leadSource : null,
+      marketingConsent: typeof body.marketingConsent === "boolean" ? body.marketingConsent : undefined,
     }
     const [contactId] = await Promise.all([
       upsertHubSpotContact(lead),

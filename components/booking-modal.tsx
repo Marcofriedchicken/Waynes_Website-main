@@ -122,6 +122,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
   const [phone, setPhone] = useState("")
+  // Optional opt-in for reminders and promos (unticked by default, as the Data Privacy Act requires)
+  const [marketingConsent, setMarketingConsent] = useState(false)
   const [selectedServices, setSelectedServices] = useState<string[]>(initialServiceId ? [initialServiceId] : [])
   const [selectedAddOns, setSelectedAddOns] = useState<string[]>(initialAddOnId ? [initialAddOnId] : [])
   const [vehicleMake, setVehicleMake] = useState("")
@@ -350,6 +352,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           totalAmount: calculateTotal(),
           overnight: Boolean(selectedSlot.overnight),
           leadSource: getLeadSource(),
+          marketingConsent,
         }),
       })
       const result = await response.json().catch(() => null)
@@ -371,6 +374,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     setName("")
     setEmail("")
     setPhone("")
+    setMarketingConsent(false)
     setSelectedServices([])
     setSelectedAddOns([])
     setVehicleMake("")
@@ -419,6 +423,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           customerEmail: email.trim(),
           customerPhone: phone.trim(),
           leadSource: getLeadSource(),
+          marketingConsent,
           ...(step === 2
             ? { vehicle: { make: vehicleMake, model: vehicleModel, year: vehicleYear, type: vehicleType } }
             : {}),
@@ -588,8 +593,22 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       </label>
                       <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="0917 000 0000" autoComplete="tel" className={inputClass} />
                     </div>
-                    <p className="text-gray-400 text-xs text-center">
-                      By continuing you agree to receive texts & calls about our services.
+                    <label htmlFor="marketing-consent" className="flex items-start gap-3 cursor-pointer select-none">
+                      <input
+                        id="marketing-consent"
+                        type="checkbox"
+                        checked={marketingConsent}
+                        onChange={(e) => setMarketingConsent(e.target.checked)}
+                        className="mt-0.5 h-5 w-5 shrink-0 rounded border-2 border-[#D4A843] accent-[#D4A843] cursor-pointer"
+                      />
+                      <span className="text-sm text-gray-700">
+                        Yes, send me service reminders and promos from Wayne&apos;s Detailing by text, Messenger, Viber or
+                        email. I can opt out anytime.
+                      </span>
+                    </label>
+                    <p className="text-gray-400 text-xs">
+                      We use your details to manage your booking and contact you about it, in line with the Data Privacy
+                      Act of 2012. To update or delete your details, email waynesdetailing2026@gmail.com.
                     </p>
                   </motion.div>
                 )}

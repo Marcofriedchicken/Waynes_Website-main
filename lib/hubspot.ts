@@ -17,6 +17,8 @@ type HubSpotContactInput = {
     medium?: string
     campaign?: string
   } | null
+  // The optional "send me reminders and promos" checkbox; undefined = not asked
+  marketingConsent?: boolean
 }
 
 type HubSpotDealInput = HubSpotContactInput & {
@@ -62,20 +64,48 @@ function trackingProperties(input: HubSpotContactInput): Record<string, string> 
   }
 }
 
-/** Sends a create/update to HubSpot, retrying without tracking fields if HubSpot rejects them. */
+// Custom contact properties for the booking form's consent checkbox:
+//   marketing_consent       Single checkbox  ("true" / "false")
+//   marketing_consent_date  Date picker      (YYYY-MM-DD, Manila date)
+const CONSENT_KEYS = ["marketing_consent", "marketing_consent_date"]
+
+function consentProperties(input: HubSpotContactInput): Record<string, string> {
+  if (typeof input.marketingConsent !== "boolean") return {}
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Manila",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date())
+  return {
+    marketing_consent: input.marketingConsent ? "true" : "false",
+    marketing_consent_date: today,
+  }
+}
+
+/**
+ * Sends a create/update to HubSpot. If HubSpot says a custom property doesn't
+ * exist yet, retries without the consent fields, then without the tracking
+ * fields, so no lead is ever lost.
+ */
 async function hubspotWrite(
   url: string,
   method: "POST" | "PATCH",
   headers: Record<string, string>,
   properties: Record<string, string | number>,
 ) {
-  let res = await fetch(url, { method, headers, body: JSON.stringify({ properties }) })
+  let current = properties
+  let res = await fetch(url, { method, headers, body: JSON.stringify({ properties: current }) })
   let data = await res.json().catch(() => ({}))
-  const hasTracking = TRACKING_KEYS.some((k) => k in properties)
-  if (!res.ok && hasTracking && JSON.stringify(data).includes("PROPERTY_DOESNT_EXIST")) {
-    console.warn("⚠ HubSpot lead_source/lead_medium/lead_campaign properties missing — saving without them")
-    const stripped = Object.fromEntries(Object.entries(properties).filter(([k]) => !TRACKING_KEYS.includes(k)))
-    res = await fetch(url, { method, headers, body: JSON.stringify({ properties: stripped }) })
+  for (const [label, keys] of [
+    ["marketing_consent/marketing_consent_date", CONSENT_KEYS],
+    ["lead_source/lead_medium/lead_campaign", TRACKING_KEYS],
+  ] as const) {
+    if (res.ok || !JSON.stringify(data).includes("PROPERTY_DOESNT_EXIST")) break
+    if (!keys.some((k) => k in current)) continue
+    console.warn(`⚠ HubSpot ${label} properties missing — saving without them`)
+    current = Object.fromEntries(Object.entries(current).filter(([k]) => !(keys as readonly string[]).includes(k)))
+    res = await fetch(url, { method, headers, body: JSON.stringify({ properties: current }) })
     data = await res.json().catch(() => ({}))
   }
   if (!res.ok) console.error("✗ HubSpot write failed:", res.status, JSON.stringify(data))
@@ -92,7 +122,7 @@ function contactProperties(input: HubSpotContactInput) {
   if (input.vehicle?.make) props.car_make = input.vehicle.make
   if (input.vehicle?.model) props.car_model = input.vehicle.model
   if (input.vehicle?.year) props.car_year = input.vehicle.year
-  return props
+  return { ...props, ...consentProperties(input) }
 }
 
 /**

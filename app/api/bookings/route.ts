@@ -46,6 +46,8 @@ type BookingPayload = {
   appointmentStartIso?: string | null
   // Where the customer came from (QR code, Facebook, ...), see lib/lead-source.ts
   leadSource?: { source?: string; medium?: string; campaign?: string } | null
+  // The optional "send me reminders and promos" checkbox on the booking form
+  marketingConsent?: boolean
 }
 
 const currency = (value: number) => `PHP ${value.toLocaleString()}`
@@ -179,6 +181,7 @@ async function syncToHubSpot(payload: BookingPayload, totalAmount = payload.tota
       vehicle: payload.vehicle,
       appointmentStartIso,
       leadSource: payload.leadSource,
+      marketingConsent: payload.marketingConsent,
     }),
   ])
 }
@@ -228,6 +231,7 @@ export async function POST(request: Request) {
   try {
     const payload = (await request.json()) as BookingPayload
     payload.addons = Array.isArray(payload.addons) ? payload.addons : []
+    if (typeof payload.marketingConsent !== "boolean") payload.marketingConsent = undefined
     const isCalendlyBooking = Boolean(payload.calendlyEventUri)
 
     if (isCalendlyBooking) {
