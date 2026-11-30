@@ -9,6 +9,7 @@ import { ServicesSection } from "@/components/services-section"
 import { AddOnsSection } from "@/components/add-ons-section"
 import { OurWorkSection } from "@/components/our-work-section"
 import { WhyChooseUs } from "@/components/why-choose-us"
+import { TeamSection } from "@/components/team-section"
 import { ShopSection } from "@/components/shop-section"
 import { ReviewsSection } from "@/components/reviews-section"
 import { FindUsSection } from "@/components/find-us-section"
@@ -65,6 +66,7 @@ export default function Home() {
         <AddOnsSection onBookAddOn={(id) => openBooking(undefined, id)} />
         <OurWorkSection />
         <WhyChooseUs />
+        <TeamSection />
         <ShopSection onAddToBooking={(id) => openBooking(undefined, undefined, id)} />
         <ReviewsSection />
         <FindUsSection />
