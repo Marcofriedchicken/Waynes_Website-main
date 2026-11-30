@@ -6,51 +6,48 @@ type Member = {
   name: string
   role: string
   bio: string
-  tag?: string // e.g. "Family" — shown as a small badge
+  focus: string[] // what they handle — shown as small chips
   photo?: string // path in /public, e.g. "/team/wayne.jpg"; falls back to initials
 }
 
-// TODO: replace placeholder names and add photos in /public/team/
+// Photos: drop images into /public/team/ and set the `photo` field.
 const founder: Member = {
-  name: "Founder Name",
+  name: "Wayne",
   role: "Founder",
-  bio: "Started Wayne's Detailing with one simple standard: treat every customer's car like it's your own. Still in the shop every week making sure every car leaves right.",
-  tag: "Family",
+  bio: "Wayne started Wayne's Detailing with one simple standard: treat every customer's car like it's your own. That standard is what the whole team works by, from a ₱200 Essential Wash to a full ceramic coating.",
+  focus: ["Quality standards", "Ceramic coating", "Paint correction"],
 }
 
 const team: Member[] = [
   {
     name: "Mel",
     role: "Branch Manager",
-    bio: "Runs the San Miguel shop day to day and makes sure every car leaves on time and up to standard.",
+    bio: "Runs the San Miguel shop day to day. Mel assigns each car to the right detailer, keeps jobs on schedule, and checks every car before it's handed back to you.",
+    focus: ["Shop operations", "Final inspection", "Scheduling"],
   },
   {
-    name: "Your Name",
+    name: "Luis Valladolid",
     role: "Operations, Marketing & Sales",
-    bio: "Keeps the schedule running, handles bookings and promos, and makes sure every customer gets taken care of.",
-    tag: "Family",
+    bio: "Keeps the business running behind the scenes. Luis handles bookings, promos like our December deal, and helps you pick the right package for your car and budget.",
+    focus: ["Bookings", "Promos", "Package advice"],
   },
   {
-    name: "Brother's Name",
+    name: "Marco Valladolid",
     role: "Content Creator & Web Developer",
-    bio: "Shoots and edits our before-and-after videos, runs our TikTok, and helped build this website.",
-    tag: "Family",
+    bio: "The guy behind the camera. Marco shoots and edits the before-and-after videos on our TikTok and Instagram, and helped build the website you're on right now.",
+    focus: ["Video editing", "Social media", "Website"],
   },
   {
-    name: "Sister's Name",
-    role: "Customer Messaging & Content",
-    bio: "Answers your messages, sends out updates and promos, and helps with our videos and website.",
-    tag: "Family",
-  },
-  {
-    name: "Detailer Name",
+    name: "Neil",
     role: "Detailer",
-    bio: "Hands-on with every wash, detail and coating. Sweats the small stuff so you don't have to.",
+    bio: "Hands-on with every wash, detail and coating that comes through the shop. Neil sweats the small stuff, from door jambs to tire shine, so you don't have to.",
+    focus: ["Washes & details", "Interior cleaning", "Finishing"],
   },
   {
-    name: "Detailer Name",
+    name: "Cess",
     role: "Detailer",
-    bio: "Hands-on with every wash, detail and coating. Sweats the small stuff so you don't have to.",
+    bio: "Hands-on with every wash, detail and coating that comes through the shop. Cess makes sure no streak, water spot or dusty vent gets past inspection.",
+    focus: ["Washes & details", "Glass & trim", "Finishing"],
   },
 ]
 
@@ -81,14 +78,6 @@ function Avatar({ member, size }: { member: Member; size: "lg" | "md" }) {
   )
 }
 
-function Tag({ label }: { label: string }) {
-  return (
-    <span className="inline-block text-[10px] font-bold tracking-widest uppercase text-[#ED0407] bg-[#ED0407]/10 border border-[#ED0407]/30 rounded-full px-2 py-0.5">
-      {label}
-    </span>
-  )
-}
-
 export function TeamSection() {
   return (
     <section id="team" className="py-24 bg-[#111111]">
@@ -107,7 +96,7 @@ export function TeamSection() {
           </h2>
           <p className="text-white/60 max-w-2xl mx-auto">
             A family-run shop in San Miguel, Pasig. When you bring your car to us, you&apos;re dealing with the
-            people who own the place.
+            people who own the place and the crew who treat it like their own.
           </p>
         </motion.div>
 
@@ -123,19 +112,28 @@ export function TeamSection() {
           <div>
             <div className="flex items-center gap-3 justify-center md:justify-start mb-1">
               <span className="text-[#D4A843] text-xs font-bold tracking-widest uppercase">{founder.role}</span>
-              {founder.tag && <Tag label={founder.tag} />}
             </div>
             <h3 className="text-3xl font-black text-white mb-3">{founder.name}</h3>
             <p className="text-white/60">{founder.bio}</p>
+            <div className="flex flex-wrap gap-2 justify-center md:justify-start mt-4">
+              {founder.focus.map((item) => (
+                <span
+                  key={item}
+                  className="text-[11px] font-semibold text-white/70 bg-white/5 border border-[#2A2A2A] rounded-full px-3 py-1"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
           </div>
         </motion.div>
 
         {/* Team Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="flex flex-wrap justify-center gap-6">
           {team.map((member, index) => (
             <motion.div
               key={`${member.name}-${index}`}
-              className="p-6 rounded-2xl bg-[#0A0A0A] border border-[#2A2A2A] hover:border-[#D4A843]/30 transition-colors flex flex-col items-center text-center"
+              className="w-full sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] p-6 rounded-2xl bg-[#0A0A0A] border border-[#2A2A2A] hover:border-[#D4A843]/30 transition-colors flex flex-col items-center text-center"
               initial={{ opacity: 0, y: 30 }}
               whileInView={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: index * 0.08 }}
@@ -145,9 +143,18 @@ export function TeamSection() {
               <h3 className="text-xl font-bold text-white mt-4">{member.name}</h3>
               <div className="flex items-center gap-2 mt-1 mb-3">
                 <span className="text-[#D4A843] text-xs font-bold tracking-wider uppercase">{member.role}</span>
-                {member.tag && <Tag label={member.tag} />}
               </div>
               <p className="text-white/60 text-sm">{member.bio}</p>
+              <div className="flex flex-wrap gap-2 justify-center mt-4">
+                {member.focus.map((item) => (
+                  <span
+                    key={item}
+                    className="text-[11px] font-semibold text-white/70 bg-white/5 border border-[#2A2A2A] rounded-full px-3 py-1"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
             </motion.div>
           ))}
         </div>
