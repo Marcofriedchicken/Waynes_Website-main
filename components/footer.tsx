@@ -120,7 +120,7 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="border-t border-[#2A2A2A] mt-12 pt-8 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="text-white/40 text-sm">
-            © {new Date().getFullYear()} Wayne&apos;s Detailing. All rights reserved.
+            © {new Date().getFullYear()}{" "}Wayne&apos;s Detailing. All rights reserved.
           </p>
 
           {/* Back to Top */}

@@ -36,7 +36,7 @@ const serviceMetadata = [
     id: "premium-wash",
     title: "Premium Wash",
     description:
-      "A complete interior and exterior cleaning in one visit-designed to quickly restore your vehicle's overall cleanliness inside and out. (1 hr)",
+      "A complete interior and exterior cleaning in one visit, designed to quickly restore your vehicle's overall cleanliness inside and out. (1 hr)",
     duration: "1 hr",
     durationMinutes: 60,
     canUpgradeTo: [
