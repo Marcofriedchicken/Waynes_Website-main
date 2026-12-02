@@ -17,6 +17,8 @@ type HubSpotContactInput = {
     medium?: string
     campaign?: string
   } | null
+  // Partner / referral code from the booking form, e.g. CSMOTORS
+  referralCode?: string
 }
 
 type HubSpotDealInput = HubSpotContactInput & {
@@ -50,7 +52,7 @@ function getHeaders() {
 
 // Custom HubSpot properties for lead tracking. If they haven't been created in
 // HubSpot yet, the write is retried without them so no lead is ever lost.
-const TRACKING_KEYS = ["lead_source", "lead_medium", "lead_campaign"]
+const TRACKING_KEYS = ["lead_source", "lead_medium", "lead_campaign", "referral_code"]
 
 function trackingProperties(input: HubSpotContactInput): Record<string, string> {
   const src = input.leadSource
@@ -73,7 +75,7 @@ async function hubspotWrite(
   let data = await res.json().catch(() => ({}))
   const hasTracking = TRACKING_KEYS.some((k) => k in properties)
   if (!res.ok && hasTracking && JSON.stringify(data).includes("PROPERTY_DOESNT_EXIST")) {
-    console.warn("⚠ HubSpot lead_source/lead_medium/lead_campaign properties missing — saving without them")
+    console.warn("⚠ HubSpot lead_source/lead_medium/lead_campaign/referral_code properties missing — saving without them")
     const stripped = Object.fromEntries(Object.entries(properties).filter(([k]) => !TRACKING_KEYS.includes(k)))
     res = await fetch(url, { method, headers, body: JSON.stringify({ properties: stripped }) })
     data = await res.json().catch(() => ({}))
@@ -92,6 +94,8 @@ function contactProperties(input: HubSpotContactInput) {
   if (input.vehicle?.make) props.car_make = input.vehicle.make
   if (input.vehicle?.model) props.car_model = input.vehicle.model
   if (input.vehicle?.year) props.car_year = input.vehicle.year
+  // Only written when a code was typed, so a later visit without one keeps it
+  if (input.referralCode) props.referral_code = input.referralCode
   return props
 }
 
@@ -171,6 +175,7 @@ export async function syncBookingToHubSpot(input: HubSpotDealInput) {
       car_model: input.vehicle?.model || "",
       car_year: input.vehicle?.year || "",
       ...trackingProperties(input),
+      ...(input.referralCode ? { referral_code: input.referralCode } : {}),
     }
     if (input.appointmentStartIso) {
       properties.closedate = input.appointmentStartIso

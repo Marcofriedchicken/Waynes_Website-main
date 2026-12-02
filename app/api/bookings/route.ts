@@ -4,6 +4,7 @@ import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
 import { addAirtableBooking, airtableSourceLabel } from "@/lib/airtable"
+import { normalizeReferralCode } from "@/lib/referral-code"
 import {
   appendBookingToSheet,
   generateBookingId,
@@ -46,6 +47,8 @@ type BookingPayload = {
   appointmentStartIso?: string | null
   // Where the customer came from (QR code, Facebook, ...), see lib/lead-source.ts
   leadSource?: { source?: string; medium?: string; campaign?: string } | null
+  // Partner / referral code typed on step 2, e.g. CSMOTORS (see lib/referral-code.ts)
+  referralCode?: string
 }
 
 const currency = (value: number) => `PHP ${value.toLocaleString()}`
@@ -179,6 +182,7 @@ async function syncToHubSpot(payload: BookingPayload, totalAmount = payload.tota
       vehicle: payload.vehicle,
       appointmentStartIso,
       leadSource: payload.leadSource,
+      referralCode: payload.referralCode,
     }),
   ])
 }
@@ -227,6 +231,7 @@ async function resolveCalendlyEvent(eventUri: string) {
 export async function POST(request: Request) {
   try {
     const payload = (await request.json()) as BookingPayload
+    payload.referralCode = normalizeReferralCode(payload.referralCode)
     payload.addons = Array.isArray(payload.addons) ? payload.addons : []
     const isCalendlyBooking = Boolean(payload.calendlyEventUri)
 
@@ -396,6 +401,7 @@ export async function POST(request: Request) {
           <div style="padding:20px;">
             <div style="border:1px solid #2F2F2F; border-radius:12px; padding:16px; background:#0F0F0F;">
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Lead source:</strong> ${escapeHtml(sourceLine)}</p>
+              ${payload.referralCode ? `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Referral code:</strong> ${payload.referralCode}</p>` : ""}
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
