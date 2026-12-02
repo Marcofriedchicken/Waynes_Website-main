@@ -7,6 +7,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { services } from "./services-section"
 import { getLeadSource } from "@/lib/lead-source"
 import { PROMO_ADDON_ID } from "@/lib/booking-events"
+import { normalizeReferralCode } from "@/lib/referral-code"
 
 // How many days ahead customers can book
 const BOOKING_WINDOW_DAYS = 60
@@ -128,6 +129,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const [vehicleModel, setVehicleModel] = useState("")
   const [vehicleYear, setVehicleYear] = useState("")
   const [vehicleType, setVehicleType] = useState("")
+  const [referralCode, setReferralCode] = useState("")
   const [selectedDate, setSelectedDate] = useState<string>("")
   const [selectedTime, setSelectedTime] = useState("")
   const [slots, setSlots] = useState<Slot[]>([])
@@ -350,6 +352,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           totalAmount: calculateTotal(),
           overnight: Boolean(selectedSlot.overnight),
           leadSource: getLeadSource(),
+          referralCode: normalizeReferralCode(referralCode),
         }),
       })
       const result = await response.json().catch(() => null)
@@ -377,6 +380,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     setVehicleModel("")
     setVehicleYear("")
     setVehicleType("")
+    setReferralCode("")
     setSelectedDate("")
     setSelectedTime("")
     setSlots([])
@@ -420,7 +424,10 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           customerPhone: phone.trim(),
           leadSource: getLeadSource(),
           ...(step === 2
-            ? { vehicle: { make: vehicleMake, model: vehicleModel, year: vehicleYear, type: vehicleType } }
+            ? {
+                vehicle: { make: vehicleMake, model: vehicleModel, year: vehicleYear, type: vehicleType },
+                referralCode: normalizeReferralCode(referralCode),
+              }
             : {}),
         }),
       }).catch((err) => console.error("Lead capture failed:", err))
@@ -797,6 +804,26 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                           </div>
                         )}
                       </div>
+                    </div>
+                    {/* Partner / referral code (optional), e.g. CSMOTORS from a partner's referral card */}
+                    <div className="space-y-2 pt-4 border-t border-gray-100">
+                      <label htmlFor="referral-code" className="block text-xs font-bold text-gray-700 tracking-wider">
+                        PARTNER OR REFERRAL CODE (OPTIONAL)
+                      </label>
+                      <input
+                        id="referral-code"
+                        type="text"
+                        value={referralCode}
+                        onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+                        placeholder="e.g. CSMOTORS"
+                        autoCapitalize="characters"
+                        autoComplete="off"
+                        maxLength={30}
+                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-[#D4A843] text-gray-900 placeholder-gray-400 uppercase tracking-wider"
+                      />
+                      <p className="text-xs text-gray-500">
+                        Got a referral card from one of our partners? Enter the code printed on it.
+                      </p>
                     </div>
                   </motion.div>
                 )}

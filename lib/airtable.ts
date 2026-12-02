@@ -3,6 +3,8 @@
 //                 Stage "New"; a booking moves them to "Paint check booked" or "Booked".
 //   Customers   — added on their first booking (matched on phone number).
 //   Jobs table  — one row per booking (Status "Booked"), linked to its Lead and Customer.
+//                 A partner code (e.g. CSMOTORS) is saved in "Referral code used" and,
+//                 when it matches a Partners row's "Partner code", links the job to that partner.
 //
 // Does nothing unless AIRTABLE_TOKEN and AIRTABLE_BASE_ID are set, and never
 // throws — a failed Airtable write must not break a lead or booking.
@@ -25,6 +27,7 @@ function config() {
     leadsTable: process.env.AIRTABLE_LEADS_TABLE || "Leads",
     jobsTable: process.env.AIRTABLE_JOBS_TABLE || process.env.AIRTABLE_BOOKINGS_TABLE || "Jobs",
     customersTable: process.env.AIRTABLE_CUSTOMERS_TABLE || "Customers",
+    partnersTable: process.env.AIRTABLE_PARTNERS_TABLE || "Partners",
   }
 }
 
@@ -117,6 +120,25 @@ async function findLeadByEmail(table: string, email: string): Promise<{ id: stri
   return (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0] || null
 }
 
+/** Finds the Partners row whose "Partner code" matches, e.g. CSMOTORS. */
+async function findPartnerByCode(code: string): Promise<string | null> {
+  const cfg = config()
+  if (!cfg || !code) return null
+  try {
+    // Codes are already normalised to A-Z/0-9, so they're safe inside the formula
+    const formula = encodeURIComponent(`UPPER(REGEX_REPLACE({Partner code}&'','[^A-Za-z0-9]',''))='${code}'`)
+    const res = await request("GET", `${encodeURIComponent(cfg.partnersTable)}?maxRecords=1&filterByFormula=${formula}`)
+    if (!res.ok) {
+      console.error(`✗ Airtable ${cfg.partnersTable} lookup failed:`, res.status, JSON.stringify(res.data))
+      return null
+    }
+    return (res.data as { records?: { id: string }[] }).records?.[0]?.id || null
+  } catch (err) {
+    console.error("✗ Airtable partner lookup failed:", err)
+    return null
+  }
+}
+
 /** Finds a customer by phone (last 10 digits, so 0917… and +63917… match) or adds them. */
 async function saveCustomer(input: LeadInput): Promise<string | null> {
   const cfg = config()
@@ -154,6 +176,7 @@ type LeadInput = {
   customerPhone: string
   vehicle?: Vehicle
   leadSource?: LeadSourceInput
+  referralCode?: string
 }
 
 /**
@@ -174,10 +197,14 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
     if (vehicle) fields.Vehicle = vehicle
     if (booking) fields.Stage = booking.stage
     if (booking?.paintCheckDate) fields["Paint check date"] = booking.paintCheckDate
+    if (input.referralCode) fields["Referral code"] = input.referralCode
 
     if (existing) {
       if (!existing.fields.Source && input.leadSource?.source) fields.Source = airtableSourceLabel(input.leadSource)
-      await writeRecord(cfg.leadsTable, existing.id, fields, fields.Source ? [{ Source: FALLBACK_SOURCE }] : [])
+      await writeRecord(cfg.leadsTable, existing.id, fields, [
+        ...(fields.Source ? [{ Source: FALLBACK_SOURCE }] : []),
+        { "Referral code": undefined },
+      ])
       return existing.id
     }
 
@@ -191,7 +218,7 @@ async function saveLead(input: LeadInput, booking?: { stage: string; paintCheckD
         Source: airtableSourceLabel(input.leadSource),
         Notes: `Came in through the website booking form. Tracking: ${describeSource(input.leadSource)}.`,
       },
-      [{ Source: FALLBACK_SOURCE }],
+      [{ Source: FALLBACK_SOURCE }, { "Referral code": undefined }],
     )
     return created?.id || null
   } catch (err) {
@@ -229,17 +256,19 @@ export async function addAirtableBooking(input: LeadInput & {
     vehicleText(input.vehicle) ? `Vehicle: ${vehicleText(input.vehicle)}` : "",
     `Booked: ${everything.join(", ") || "—"}`,
     `Tracking: ${describeSource(input.leadSource)}`,
+    input.referralCode ? `Referral code: ${input.referralCode}` : "",
   ]
     .filter(Boolean)
     .join("\n")
 
   try {
-    const [leadId, customerId] = await Promise.all([
+    const [leadId, customerId, partnerId] = await Promise.all([
       saveLead(input, {
         stage: paintCheckOnly ? "Paint check booked" : "Booked",
         paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
       }),
       saveCustomer(input),
+      findPartnerByCode(input.referralCode || ""),
     ])
     await writeRecord(
         cfg.jobsTable,
@@ -247,6 +276,8 @@ export async function addAirtableBooking(input: LeadInput & {
         {
           ...(leadId ? { Lead: [leadId] } : {}),
           ...(customerId ? { Customer: [customerId] } : {}),
+          ...(input.referralCode ? { "Referral code used": input.referralCode } : {}),
+          ...(partnerId ? { Partners: [partnerId] } : {}),
           ...(date ? { Date: date } : {}),
           ...(mainService ? { Service: mainService } : {}),
           Price: input.totalAmount,
@@ -254,7 +285,11 @@ export async function addAirtableBooking(input: LeadInput & {
           Source: airtableSourceLabel(input.leadSource),
           Notes: notes,
         },
-        [{ Source: FALLBACK_SOURCE }, { Service: undefined }, { Lead: undefined, Customer: undefined }],
+        [
+          { Source: FALLBACK_SOURCE },
+          { Service: undefined },
+          { Lead: undefined, Customer: undefined, Partners: undefined, "Referral code used": undefined },
+        ],
       )
   } catch (err) {
     console.error("✗ Airtable booking sync failed:", err)
