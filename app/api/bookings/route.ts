@@ -94,8 +94,10 @@ const ADDON_DURATIONS: Record<string, number> = {
   "Engine Bay Cleaning": 30,
   "Back to Zero Sanitation": 5,
   "Water Spot Treatment": 10,
-  "Hydrophobic Treatment": 10,
+  "Interior Refresh": 30,
   "Deluxe Interior Detail": 30,
+  "Interior Detail": 120,
+  "Car Ceramic Booster": 480,
   "Free Paint Check": 10,
 }
 
@@ -143,7 +145,8 @@ async function calculateRealPrices(
         pricingData.addOns.find((a: any) => a.name === addonName) ||
         (pricingData.shopItems || []).find((i: any) => i.name === addonName)
       if (addon) {
-        totalAddonPrice += addon.effective_price
+        // Add-ons are priced by vehicle size; merch has one price
+        totalAddonPrice += addon.prices?.[vehicleType]?.effective_price ?? addon.effective_price
       }
     }
 
