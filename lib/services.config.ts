@@ -57,7 +57,7 @@ export const ADDON_DURATIONS: Record<string, number> = {
   "Water Spot Treatment": 10,
   "Interior Refresh": 30,
   "Deluxe Interior Detail": 30,
-  "Interior Detail": 120,
+  "Interior Detail": 240,
   "Car Ceramic Booster": 480,
   "Free Paint Check": 10,
 }
