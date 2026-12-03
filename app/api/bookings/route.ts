@@ -47,7 +47,7 @@ type BookingPayload = {
   appointmentStartIso?: string | null
   // Where the customer came from (QR code, Facebook, ...), see lib/lead-source.ts
   leadSource?: { source?: string; medium?: string; campaign?: string } | null
-  // Partner / referral code typed on step 2, e.g. CSMOTORS (see lib/referral-code.ts)
+  // Partner / referral code typed on step 2, e.g. TEN8NINE (see lib/referral-code.ts)
   referralCode?: string
 }
 
