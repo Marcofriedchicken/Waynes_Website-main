@@ -4,7 +4,7 @@ import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
 import { addAirtableBooking, airtableSourceLabel, checkPartnerCode } from "@/lib/airtable"
-import { normalizeReferralCode } from "@/lib/referral-code"
+import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import {
   appendBookingToSheet,
   generateBookingId,
@@ -166,7 +166,7 @@ function overlaps(startA: string, endA: string, startB: string, endB: string) {
   return startA < endB && endA > startB
 }
 
-async function syncToHubSpot(payload: BookingPayload, totalAmount = payload.totalAmount) {
+async function syncToHubSpot(payload: BookingPayload, totalAmount = payload.totalAmount, discountAmount = 0) {
   const appointmentStartIso =
     payload.appointmentStartIso ||
     (payload.appointmentDate && payload.appointmentTime
@@ -186,6 +186,7 @@ async function syncToHubSpot(payload: BookingPayload, totalAmount = payload.tota
       appointmentStartIso,
       leadSource: payload.leadSource,
       referralCode: payload.referralCode,
+      discountAmount,
     }),
   ])
 }
@@ -238,9 +239,15 @@ export async function POST(request: Request) {
     // Check the code again on the server: the form only lets valid codes through,
     // but a request could skip the form. An unknown code is dropped so no partner
     // gets credit for it; if Airtable can't be reached the code is kept as typed.
-    if (payload.referralCode && (await checkPartnerCode(payload.referralCode)).status === "invalid") {
-      console.warn(`⚠ Booking used unknown referral code ${payload.referralCode}; dropped`)
-      payload.referralCode = ""
+    // The 5% partner discount is only given when the code was confirmed in Airtable.
+    let referralCodeConfirmed = false
+    if (payload.referralCode) {
+      const codeStatus = (await checkPartnerCode(payload.referralCode)).status
+      if (codeStatus === "invalid") {
+        console.warn(`⚠ Booking used unknown referral code ${payload.referralCode}; dropped`)
+        payload.referralCode = ""
+      }
+      referralCodeConfirmed = codeStatus === "valid"
     }
     payload.addons = Array.isArray(payload.addons) ? payload.addons : []
     const isCalendlyBooking = Boolean(payload.calendlyEventUri)
@@ -297,6 +304,15 @@ export async function POST(request: Request) {
         `Could not calculate real prices, using client values for booking: ${payload.serviceTitle}`
       )
     }
+
+    // Partner-code discount, worked out here so the browser can't change it.
+    // When prices came from the browser (pricing lookup failed), its total may already
+    // have the discount taken off, so the discount is only applied to server prices.
+    const subtotalAmount = finalTotalAmount
+    const discountAmount =
+      referralCodeConfirmed && calculatedPrices ? partnerCodeDiscount(subtotalAmount) : 0
+    finalTotalAmount = subtotalAmount - discountAmount
+    const discountLabel = `Partner discount (${PARTNER_CODE_DISCOUNT_PERCENT}%, code ${payload.referralCode})`
     const {
       SMTP_HOST,
       SMTP_PORT,
@@ -342,8 +358,18 @@ export async function POST(request: Request) {
       `Schedule: ${slotLabel}`,
       `Estimated Duration: ${durationLabel}`,
       payload.overnight ? `Overnight booking: Vehicle ready next day.` : null,
+      discountAmount > 0 ? `Subtotal: ${currency(subtotalAmount)}` : null,
+      discountAmount > 0 ? `${discountLabel}: -${currency(discountAmount)}` : null,
       `Total Amount: ${currency(finalTotalAmount)}`,
-    ].join("\n")
+    ]
+      .filter((line) => line !== null)
+      .join("\n")
+
+    const discountHtml =
+      discountAmount > 0
+        ? `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Subtotal:</strong> ${currency(subtotalAmount)}</p>
+              <p style="margin:0 0 8px; color:#34D399;"><strong>${discountLabel}:</strong> -${currency(discountAmount)}</p>`
+        : ""
 
     const resolvedLogoUrl = BUSINESS_LOGO_URL || defaultLogoUrl
     const logoHtml = `
@@ -385,6 +411,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Schedule:</strong> ${slotLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Estimated Time:</strong> ${durationLabel}</p>
               ${payload.overnight ? `<div style="margin:8px 0; padding:10px; border-radius:8px; background:#FFF8E1; color:#6B4A00;">Your vehicle will be ready for pickup the following day. Our team will contact you to confirm your pickup time.</div>` : ""}
+              ${discountHtml}
               <p style="margin:0; color:#D4A843; font-size:18px; font-weight:800;"><strong>Total:</strong> ${currency(finalTotalAmount)}</p>
             </div>
       ${emailShellEnd}
@@ -420,6 +447,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Schedule:</strong> ${slotLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Estimated Time:</strong> ${durationLabel}</p>
               ${payload.overnight ? `<div style="margin:8px 0; padding:10px; border-radius:8px; background:#FFF8E1; color:#6B4A00;">Overnight booking — vehicle will be ready next day.</div>` : ""}
+              ${discountHtml}
               <p style="margin:0; color:#D4A843; font-size:18px; font-weight:800;"><strong>Total:</strong> ${currency(finalTotalAmount)}</p>
             </div>
       ${emailShellEnd}
@@ -584,7 +612,7 @@ export async function POST(request: Request) {
           })
         }
 
-        await syncToHubSpot(payload, finalTotalAmount)
+        await syncToHubSpot(payload, finalTotalAmount, discountAmount)
 
         return NextResponse.json({ ok: true, emailSent, ownerEmailSent, emailProvider: "resend", eventLink, scheduleLabel: hasSchedule ? slotLabel : null })
       } catch (resendError) {
@@ -650,7 +678,7 @@ export async function POST(request: Request) {
           })
         }
 
-        await syncToHubSpot(payload, finalTotalAmount)
+        await syncToHubSpot(payload, finalTotalAmount, discountAmount)
 
         return NextResponse.json({ ok: true, emailSent: true, ownerEmailSent, emailProvider: "smtp", eventLink, scheduleLabel: hasSchedule ? slotLabel : null })
       } catch (smtpError) {
@@ -678,7 +706,7 @@ export async function POST(request: Request) {
       })
     }
 
-    await syncToHubSpot(payload, finalTotalAmount)
+    await syncToHubSpot(payload, finalTotalAmount, discountAmount)
 
     return NextResponse.json({
       ok: true,
