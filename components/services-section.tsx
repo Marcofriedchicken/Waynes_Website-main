@@ -50,7 +50,7 @@ const serviceMetadata = [
     image: "/images/interior-detailing.jpg",
     features: [
       "All Essential Wash",
-      "Deluxe Interior Detail",
+      "Interior Refresh",
       "Interior Dressing",
       "Trim Restoration",
       "Cabin Fragrance",

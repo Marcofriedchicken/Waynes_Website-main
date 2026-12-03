@@ -8,6 +8,7 @@ import { services } from "./services-section"
 import { getLeadSource } from "@/lib/lead-source"
 import { PROMO_ADDON_ID } from "@/lib/booking-events"
 import { normalizeReferralCode } from "@/lib/referral-code"
+import { VEHICLE_TYPES, VEHICLE_SIZE_LABELS } from "@/lib/services.config"
 
 // How many days ahead customers can book
 const BOOKING_WINDOW_DAYS = 60
@@ -86,33 +87,32 @@ const vehicleMakes = [
   "Subaru", "Suzuki", "Toyota", "Volkswagen", "Other",
 ]
 
-const vehicleTypes = [
-  "Compact/Hatch",
-  "Sedan Type",
-  "APV/AUV",
-  "SUV/Pick-up",
-  "Lifted/Van/L300",
-]
+const vehicleTypes: string[] = [...VEHICLE_TYPES]
+
+// Essential Wash is booked on its own: picking it clears other services.
+const SOLO_SERVICE_ID = "essential-wash"
 
 const yearRange = Array.from({ length: 30 }, (_, i) => (2026 - i).toString())
 
 // Which add-ons can go with which service (some are already included in a pack).
+// ("deluxe-interior-detail" is the slug of Interior Refresh.)
 const addOnVisibilityByService: Record<string, string[]> = {
-  "essential-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "hydrophobic-treatment"],
-  "premium-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "hydrophobic-treatment"],
-  "bronze-pack": ["headlight-restoration", "engine-bay-cleaning", "water-spot-treatment", "deluxe-interior-detail", "hydrophobic-treatment"],
-  "silver-pack": ["headlight-restoration", "engine-bay-cleaning", "deluxe-interior-detail", "hydrophobic-treatment"],
-  "gold-pack": ["headlight-restoration", "deluxe-interior-detail", "hydrophobic-treatment"],
-  "paint-correction": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "hydrophobic-treatment"],
-  "ceramic-coating-3yr": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail"],
-  "ceramic-coating-5yr": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail"],
+  "essential-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
+  "premium-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "interior-detail", "car-ceramic-booster"],
+  "bronze-pack": ["headlight-restoration", "engine-bay-cleaning", "water-spot-treatment", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
+  "silver-pack": ["headlight-restoration", "engine-bay-cleaning", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
+  "gold-pack": ["headlight-restoration", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
+  "paint-correction": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
+  "ceramic-coating-3yr": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail"],
+  "ceramic-coating-5yr": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail"],
 }
 
 type AddOn = {
   kind: "addon" | "merch"
   id: string
   name: string
-  price: number
+  price: number // price for the smallest vehicle ("starting at")
+  prices?: Record<string, number> | null // price per vehicle type, if it varies
   durationMinutes: number
 }
 
@@ -154,6 +154,11 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
             id: addon.slug,
             name: addon.name,
             price: addon.effective_price ?? 0,
+            prices: addon.prices
+              ? Object.fromEntries(
+                  Object.entries(addon.prices).map(([vt, p]: [string, any]) => [vt, p?.effective_price ?? 0]),
+                )
+              : null,
             durationMinutes: addon.duration_minutes ?? 0,
           })),
           // Merch from the Shop section can be added to a booking too
@@ -182,7 +187,13 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   useEffect(() => {
     if (!isOpen) return
     if (initialServiceId) {
-      setSelectedServices((prev) => (prev.includes(initialServiceId) ? prev : [...prev, initialServiceId]))
+      setSelectedServices((prev) =>
+        prev.includes(initialServiceId)
+          ? prev
+          : initialServiceId === SOLO_SERVICE_ID
+            ? [initialServiceId]
+            : [...prev.filter((x) => x !== SOLO_SERVICE_ID), initialServiceId],
+      )
     }
     const extras = [initialAddOnId, initialShopItemId].filter((id): id is string => Boolean(id))
     if (extras.length > 0) {
@@ -219,9 +230,16 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
       return !allowed || allowed.includes(id)
     })
   }
+  // Add-on price for the picked vehicle size (smallest size until one is picked)
+  const addOnPriceFor = (a: AddOn) =>
+    vehicleType && a.prices?.[vehicleType] !== undefined ? a.prices[vehicleType] : a.price
+  const addOnVariesBySize = (a: AddOn) =>
+    Boolean(a.prices) && new Set(Object.values(a.prices || {})).size > 1
+
   const chosenAddOns = selectedAddOns
     .map((id) => allAddOns.find((a) => a.id === id))
     .filter((a): a is AddOn => Boolean(a))
+    .map((a) => ({ ...a, price: addOnPriceFor(a) }))
   const activeAddOns = chosenAddOns.filter((a) => isAddOnAllowed(a.id))
   const blockedAddOns = chosenAddOns.filter((a) => !isAddOnAllowed(a.id))
 
@@ -238,7 +256,13 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
       selectedServicesData.some((s) => priceFor(s) === undefined))
 
   const toggleService = (id: string) =>
-    setSelectedServices((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+    setSelectedServices((prev) => {
+      if (prev.includes(id)) return prev.filter((x) => x !== id)
+      // Essential Wash can only be booked as the one service
+      if (id === SOLO_SERVICE_ID) return [id]
+      return [...prev.filter((x) => x !== SOLO_SERVICE_ID), id]
+    })
+  const essentialWashPicked = selectedServices.includes(SOLO_SERVICE_ID)
 
   const calculateTotal = () =>
     servicesPrice + activeAddOns.reduce((sum, a) => sum + a.price, 0)
@@ -604,120 +628,12 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                 {/* Step 2: Service + vehicle */}
                 {step === 2 && (
                   <motion.div key="step2" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
-                    {/* Service */}
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-900 mb-1">Select your services</h3>
-                        <p className="text-gray-500 text-sm">
-                          {bookedAddOns.length > 0
-                            ? "Pick one or more, or skip this if you only want add-ons."
-                            : "Pick one or more. Tap again to remove."}
-                        </p>
-                      </div>
-                      {serviceUnavailable && (
-                        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
-                          One of your picked services is unavailable for this vehicle. Please remove it or choose another.
-                        </div>
-                      )}
-                      {bookableServices.map((service) => (
-                        <button
-                          key={service.id}
-                          type="button"
-                          onClick={() => toggleService(service.id)}
-                          className={`w-full p-3 rounded-xl border-2 text-left transition-all ${
-                            selectedServices.includes(service.id) ? "border-[#D4A843] bg-[#D4A843]/5" : "border-gray-200 hover:border-gray-300"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-3">
-                              <div className={`w-11 h-11 rounded-lg overflow-hidden ${selectedServices.includes(service.id) ? "ring-2 ring-[#D4A843]" : ""}`}>
-                                <img src={service.image} alt={service.title} className="w-full h-full object-cover" />
-                              </div>
-                              <div>
-                                <div className="font-semibold text-gray-900">{service.title}</div>
-                                <div className="flex items-baseline gap-2 text-sm text-gray-500">
-                                  <span>Starting at</span>
-                                  {service.apiPricing?.["Compact/Hatch"]?.active_promo_label ? (
-                                    <>
-                                      <span className="font-semibold text-gray-400 line-through">
-                                        ₱{service.apiPricing["Compact/Hatch"].price.toLocaleString()}
-                                      </span>
-                                      <span className="font-bold text-[#D4A843]">{service.price}</span>
-                                    </>
-                                  ) : (
-                                    <span className="font-semibold text-gray-900">{service.price}</span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            {selectedServices.includes(service.id) && <Check className="w-5 h-5 text-[#D4A843]" />}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Add-ons: tap to add as many as you like */}
-                    {allAddOns.some((a) => a.kind === "addon") && (
-                      <div className="space-y-2">
-                        <div>
-                          <p className="text-xs font-bold text-gray-700 tracking-wider">ADD-ONS (OPTIONAL)</p>
-                          <p className="text-gray-500 text-xs mt-0.5">Tap to add. Pick as many as you like.</p>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                          {allAddOns
-                            .filter((a) => a.kind === "addon" && isAddOnAllowed(a.id))
-                            .map((a) => {
-                              const on = selectedAddOns.includes(a.id)
-                              return (
-                                <button
-                                  key={a.id}
-                                  type="button"
-                                  onClick={() => (on ? removeAddOn(a.id) : setSelectedAddOns((prev) => [...prev, a.id]))}
-                                  aria-pressed={on}
-                                  className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-all ${
-                                    on
-                                      ? "border-[#D4A843] bg-[#D4A843]/10 text-gray-900"
-                                      : "border-gray-200 text-gray-600 hover:border-gray-300"
-                                  }`}
-                                >
-                                  {on ? <Check className="w-3.5 h-3.5 text-[#D4A843]" /> : <span className="text-gray-400">+</span>}
-                                  {a.name}
-                                  <span className="text-[#D4A843]">₱{a.price.toLocaleString()}</span>
-                                </button>
-                              )
-                            })}
-                        </div>
-                        {blockedAddOns.length > 0 && selectedServicesData.length > 0 && (
-                          <p className="text-xs text-amber-700">
-                            {blockedAddOns.map((a) => a.name).join(", ")} {blockedAddOns.length > 1 ? "aren't" : "isn't"} available with{" "}
-                            {servicesTitle} (it may already be included), so it won&apos;t be added.
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    {/* Merch picked from the Shop section */}
-                    {activeAddOns.some((a) => a.kind === "merch") && (
-                      <div className="space-y-2">
-                        <p className="text-xs font-bold text-gray-700 tracking-wider">MERCH IN YOUR BOOKING</p>
-                        <div className="flex flex-wrap gap-2">
-                          {activeAddOns
-                            .filter((a) => a.kind === "merch")
-                            .map((a) => (
-                              <span key={a.id} className="inline-flex items-center gap-2 rounded-full border border-[#D4A843] bg-[#D4A843]/10 px-3 py-1.5 text-sm font-semibold text-gray-900">
-                                {a.name} <span className="text-[#D4A843]">+₱{a.price.toLocaleString()}</span>
-                                <button type="button" onClick={() => removeAddOn(a.id)} aria-label={`Remove ${a.name}`} className="text-gray-500 hover:text-gray-900">
-                                  <X className="w-3.5 h-3.5" />
-                                </button>
-                              </span>
-                            ))}
-                        </div>
-                      </div>
-                    )}
-
                     {/* Vehicle */}
-                    <div className="space-y-4 pt-2 border-t border-gray-100">
-                      <h3 className="text-lg font-bold text-gray-900 pt-4">Your vehicle</h3>
+                    <div className="space-y-4">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-1">Your vehicle</h3>
+                        <p className="text-gray-500 text-sm">Prices below update to match your vehicle size.</p>
+                      </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                           <label className="block text-xs font-bold text-gray-700 tracking-wider mb-2">
@@ -771,40 +687,166 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                                 vehicleType === type ? "border-[#D4A843] bg-[#D4A843]/5 text-gray-900" : "border-gray-200 text-gray-600 hover:border-gray-300"
                               }`}
                             >
+                              <span className="block text-[11px] text-[#D4A843]">{VEHICLE_SIZE_LABELS[type]}</span>
                               {type}
                             </button>
                           ))}
                         </div>
-                        {(selectedServicesData.length > 0 || isAddOnOnly) && vehicleType && !serviceUnavailable && (
-                          <div className="mt-3 rounded-xl border border-[#D4A843]/30 bg-[#D4A843]/5 px-4 py-3 text-sm text-gray-700 space-y-1">
-                            {selectedServicesData.map((s) => {
-                              const tier = s.apiPricing?.[vehicleType]
-                              return (
-                                <div key={s.id} className="flex justify-between gap-3">
-                                  <span>{s.title}</span>
-                                  <span>
-                                    {tier?.active_promo_label && (
-                                      <span className="mr-2 text-gray-400 line-through">₱{tier.price.toLocaleString()}</span>
-                                    )}
-                                    <span className="font-bold text-[#D4A843]">{formatCurrency(priceFor(s))}</span>
-                                  </span>
-                                </div>
-                              )
-                            })}
-                            {activeAddOns.map((a) => (
-                              <div key={a.id} className="flex justify-between gap-3">
-                                <span>+ {a.name}</span>
-                                <span className="font-bold text-[#D4A843]">{formatCurrency(a.price)}</span>
-                              </div>
-                            ))}
-                            <div className="flex justify-between gap-3 border-t border-[#D4A843]/30 pt-1 font-semibold text-gray-900">
-                              <span>Estimated total ({vehicleType})</span>
-                              <span className="text-[#D4A843]">{formatCurrency(calculateTotal())}</span>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     </div>
+                    {/* Service */}
+                    <div className="space-y-3 pt-6 border-t border-gray-100">
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-1">Select your services and add-ons</h3>
+                        <p className="text-gray-500 text-sm">
+                          {essentialWashPicked
+                            ? "Essential Wash is booked on its own. You can still add extras below."
+                            : bookedAddOns.length > 0
+                              ? "Pick one or more, or skip this if you only want add-ons."
+                              : "Pick one or more. Tap again to remove."}
+                        </p>
+                      </div>
+                      {serviceUnavailable && (
+                        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+                          One of your picked services is unavailable for this vehicle. Please remove it or choose another.
+                        </div>
+                      )}
+                      {bookableServices.map((service) => (
+                        <button
+                          key={service.id}
+                          type="button"
+                          onClick={() => toggleService(service.id)}
+                          className={`w-full p-3 rounded-xl border-2 text-left transition-all ${
+                            selectedServices.includes(service.id) ? "border-[#D4A843] bg-[#D4A843]/5" : "border-gray-200 hover:border-gray-300"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                              <div className={`w-11 h-11 rounded-lg overflow-hidden ${selectedServices.includes(service.id) ? "ring-2 ring-[#D4A843]" : ""}`}>
+                                <img src={service.image} alt={service.title} className="w-full h-full object-cover" />
+                              </div>
+                              <div>
+                                <div className="font-semibold text-gray-900">{service.title}</div>
+                                <div className="flex items-baseline gap-2 text-sm text-gray-500">
+                                  {(() => {
+                                    const tierKey = vehicleType || "Compact/Hatch"
+                                    const tier = service.apiPricing?.[tierKey]
+                                    const shown = vehicleType ? priceFor(service) : service.priceValue
+                                    return (
+                                      <>
+                                        <span>{vehicleType ? `For ${VEHICLE_SIZE_LABELS[vehicleType] ?? vehicleType}` : "Starting at"}</span>
+                                        {tier?.active_promo_label && (
+                                          <span className="font-semibold text-gray-400 line-through">₱{tier.price.toLocaleString()}</span>
+                                        )}
+                                        <span className={`font-bold ${tier?.active_promo_label ? "text-[#D4A843]" : "text-gray-900"}`}>
+                                          {formatCurrency(shown)}
+                                        </span>
+                                      </>
+                                    )
+                                  })()}
+                                </div>
+                              </div>
+                            </div>
+                            {selectedServices.includes(service.id) && <Check className="w-5 h-5 text-[#D4A843]" />}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    {/* Add-ons: tap to add as many as you like */}
+                    {allAddOns.some((a) => a.kind === "addon") && (
+                      <div className="space-y-2">
+                        <div>
+                          <p className="text-xs font-bold text-gray-700 tracking-wider">ADD-ONS (OPTIONAL)</p>
+                          <p className="text-gray-500 text-xs mt-0.5">
+                            Tap to add. Pick as many as you like.{!vehicleType && " Prices shown are for the smallest size."}
+                          </p>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          {allAddOns
+                            .filter((a) => a.kind === "addon" && isAddOnAllowed(a.id))
+                            .map((a) => {
+                              const on = selectedAddOns.includes(a.id)
+                              return (
+                                <button
+                                  key={a.id}
+                                  type="button"
+                                  onClick={() => (on ? removeAddOn(a.id) : setSelectedAddOns((prev) => [...prev, a.id]))}
+                                  aria-pressed={on}
+                                  className={`inline-flex items-center gap-1.5 rounded-full border-2 px-3 py-1.5 text-sm font-semibold transition-all ${
+                                    on
+                                      ? "border-[#D4A843] bg-[#D4A843]/10 text-gray-900"
+                                      : "border-gray-200 text-gray-600 hover:border-gray-300"
+                                  }`}
+                                >
+                                  {on ? <Check className="w-3.5 h-3.5 text-[#D4A843]" /> : <span className="text-gray-400">+</span>}
+                                  {a.name}
+                                  <span className="text-[#D4A843]">
+                                    {!vehicleType && addOnVariesBySize(a) ? "from " : ""}
+                                    {addOnPriceFor(a) === 0 ? "FREE" : `₱${addOnPriceFor(a).toLocaleString()}`}
+                                  </span>
+                                </button>
+                              )
+                            })}
+                        </div>
+                        {blockedAddOns.length > 0 && selectedServicesData.length > 0 && (
+                          <p className="text-xs text-amber-700">
+                            {blockedAddOns.map((a) => a.name).join(", ")} {blockedAddOns.length > 1 ? "aren't" : "isn't"} available with{" "}
+                            {servicesTitle} (it may already be included), so it won&apos;t be added.
+                          </p>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Merch picked from the Shop section */}
+                    {activeAddOns.some((a) => a.kind === "merch") && (
+                      <div className="space-y-2">
+                        <p className="text-xs font-bold text-gray-700 tracking-wider">MERCH IN YOUR BOOKING</p>
+                        <div className="flex flex-wrap gap-2">
+                          {activeAddOns
+                            .filter((a) => a.kind === "merch")
+                            .map((a) => (
+                              <span key={a.id} className="inline-flex items-center gap-2 rounded-full border border-[#D4A843] bg-[#D4A843]/10 px-3 py-1.5 text-sm font-semibold text-gray-900">
+                                {a.name} <span className="text-[#D4A843]">+₱{a.price.toLocaleString()}</span>
+                                <button type="button" onClick={() => removeAddOn(a.id)} aria-label={`Remove ${a.name}`} className="text-gray-500 hover:text-gray-900">
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </span>
+                            ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Price for this vehicle */}
+                    {(selectedServicesData.length > 0 || isAddOnOnly) && vehicleType && !serviceUnavailable && (
+                      <div className="mt-3 rounded-xl border border-[#D4A843]/30 bg-[#D4A843]/5 px-4 py-3 text-sm text-gray-700 space-y-1">
+                        {selectedServicesData.map((s) => {
+                          const tier = s.apiPricing?.[vehicleType]
+                          return (
+                            <div key={s.id} className="flex justify-between gap-3">
+                              <span>{s.title}</span>
+                              <span>
+                                {tier?.active_promo_label && (
+                                  <span className="mr-2 text-gray-400 line-through">₱{tier.price.toLocaleString()}</span>
+                                )}
+                                <span className="font-bold text-[#D4A843]">{formatCurrency(priceFor(s))}</span>
+                              </span>
+                            </div>
+                          )
+                        })}
+                        {activeAddOns.map((a) => (
+                          <div key={a.id} className="flex justify-between gap-3">
+                            <span>+ {a.name}</span>
+                            <span className="font-bold text-[#D4A843]">{formatCurrency(a.price)}</span>
+                          </div>
+                        ))}
+                        <div className="flex justify-between gap-3 border-t border-[#D4A843]/30 pt-1 font-semibold text-gray-900">
+                          <span>Estimated total ({vehicleType})</span>
+                          <span className="text-[#D4A843]">{formatCurrency(calculateTotal())}</span>
+                        </div>
+                      </div>
+                    )}
+
                     {/* Partner / referral code (optional), e.g. CSMOTORS from a partner's referral card */}
                     <div className="space-y-2 pt-4 border-t border-gray-100">
                       <label htmlFor="referral-code" className="block text-xs font-bold text-gray-700 tracking-wider">

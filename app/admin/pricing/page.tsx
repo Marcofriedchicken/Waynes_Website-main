@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
 import { AlertCircle, Trash2, Plus, ChevronDown } from 'lucide-react'
+import { VEHICLE_TYPES, VEHICLE_SIZE_LABELS } from '@/lib/services.config'
 
 export default function AdminPricingPage() {
   const [services, setServices] = useState<any[]>([])
@@ -107,7 +108,14 @@ export default function AdminPricingPage() {
     }
   }
 
-  async function updateAddOn(addonId: string, field: 'active' | 'price', value: any) {
+  // Edit an add-on size price locally; it is saved when the box loses focus
+  function editAddOnPrice(addonId: string, vehicleType: string, value: number) {
+    setAddOns(addOns.map(a =>
+      a.id === addonId ? { ...a, prices: { ...(a.prices || {}), [vehicleType]: value } } : a
+    ))
+  }
+
+  async function updateAddOn(addonId: string, field: 'active' | 'price' | 'prices', value: any) {
     try {
       setSaveStatus('saving')
 
@@ -122,7 +130,10 @@ export default function AdminPricingPage() {
         body: JSON.stringify(payload),
       })
 
-      if (!res.ok) throw new Error('Failed to update add-on')
+      if (!res.ok) {
+        const body = await res.json().catch(() => null)
+        throw new Error(body?.error || 'Failed to update add-on')
+      }
 
       setAddOns(addOns.map(a =>
         a.id === addonId
@@ -248,7 +259,7 @@ export default function AdminPricingPage() {
     )
   }
 
-  const vehicleTypes = ['Compact/Hatch', 'Sedan Type', 'APV/AUV', 'SUV/Pick-up', 'Lifted/Van/L300']
+  const vehicleTypes = [...VEHICLE_TYPES] as string[]
 
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white">
@@ -343,7 +354,9 @@ export default function AdminPricingPage() {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3">
                     {vehicleTypes.map(vtype => (
                       <div key={vtype}>
-                        <label className="block text-xs text-white/50 mb-1">{vtype}</label>
+                        <label className="block text-xs text-white/50 mb-1">
+                          <span className="font-bold text-white/80">{VEHICLE_SIZE_LABELS[vtype]}</span> · {vtype}
+                        </label>
                         <input
                           type="number"
                           value={service.prices?.[vtype] || 0}
@@ -384,22 +397,19 @@ export default function AdminPricingPage() {
               <div>
                 <h3 className="font-bold mb-3 text-white/70">Add-ons</h3>
                 <div className="space-y-3">
+                  <p className="text-white/50 text-sm">
+                    Prices by vehicle size. Changes save when you click out of a box.
+                  </p>
                   {addOns.map(addon => (
                     <div
                       key={addon.id}
-                      className="bg-[#111111] border border-[#2a2a2a] rounded-lg p-4 flex items-center gap-4"
+                      className={`bg-[#111111] border border-[#2a2a2a] rounded-lg p-4 ${addon.active ? '' : 'opacity-60'}`}
                     >
-                      <div className="flex-1">
-                        <h4 className="font-semibold">{addon.name}</h4>
-                        <p className="text-white/50 text-sm">{addon.duration_minutes} mins</p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="number"
-                          value={addon.price}
-                          onChange={e => updateAddOn(addon.id, 'price', Number(e.target.value))}
-                          className="w-20 bg-[#0F0F0F] border border-[#2a2a2a] rounded px-2 py-1 text-white"
-                        />
+                      <div className="flex items-center justify-between mb-3">
+                        <div>
+                          <h4 className="font-semibold">{addon.name}</h4>
+                          <p className="text-white/50 text-sm">{addon.duration_minutes} mins</p>
+                        </div>
                         <label className="flex items-center gap-2 cursor-pointer">
                           <input
                             type="checkbox"
@@ -407,7 +417,28 @@ export default function AdminPricingPage() {
                             onChange={e => updateAddOn(addon.id, 'active', e.target.checked)}
                             className="w-4 h-4 accent-[#ED0407]"
                           />
+                          <span className="text-sm">Active</span>
                         </label>
+                      </div>
+                      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+                        {vehicleTypes.map(vtype => (
+                          <div key={vtype}>
+                            <label className="block text-xs text-white/50 mb-1">
+                              <span className="font-bold text-white/80">{VEHICLE_SIZE_LABELS[vtype]}</span> · {vtype}
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              value={addon.prices?.[vtype] ?? addon.price ?? 0}
+                              onChange={e => editAddOnPrice(addon.id, vtype, Number(e.target.value))}
+                              onBlur={() => {
+                                const current = addOns.find(a => a.id === addon.id)
+                                updateAddOn(addon.id, 'prices', current?.prices || {})
+                              }}
+                              className="w-full bg-[#0F0F0F] border border-[#2a2a2a] rounded px-2 py-1 text-white"
+                            />
+                          </div>
+                        ))}
                       </div>
                     </div>
                   ))}

@@ -12,8 +12,9 @@ const addOnDescriptions: Record<string, string> = {
   "engine-bay-cleaning": "Safe degrease and dressing of the engine bay for a clean, like-new look under the hood.",
   "back-to-zero": "Cabin sanitation that kills odors and germs on seats, vents and touch points.",
   "water-spot-treatment": "Lifts stubborn mineral water spots from paint and glass.",
-  "hydrophobic-treatment": "Water-repellent coating on glass so rain beads up and rolls right off.",
-  "deluxe-interior-detail": "Deep interior clean of seats, carpets, panels and dashboard.",
+  "deluxe-interior-detail": "Quick interior refresh: vacuum, wipe-down of panels and dashboard, and cabin dressing.",
+  "interior-detail": "Full deep clean of seats, carpets, headliner, panels and dashboard.",
+  "car-ceramic-booster": "Tops up your paint's ceramic protection for extra gloss and water beading.",
   "free-paint-check": "December promo: a free 10-minute check of your paint under a swirl light. No obligation.",
 }
 
@@ -22,6 +23,7 @@ export type AddOnItem = {
   name: string
   price: number
   originalPrice?: number
+  variesBySize?: boolean
   durationMinutes: number
   promoDiscount?: string | null
   promoTitle?: string | null
@@ -61,6 +63,9 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
             name: addon.name,
             price: addon.effective_price ?? addon.price ?? 0,
             originalPrice: addon.price,
+            variesBySize:
+              Boolean(addon.prices) &&
+              new Set(Object.values(addon.prices).map((p: any) => p?.price)).size > 1,
             durationMinutes: addon.duration_minutes ?? 0,
             promoDiscount: addon.active_promo_label,
             promoTitle: addon.promo_label,
@@ -127,6 +132,9 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                     <div className="flex items-baseline gap-2">
                       {addon.promoDiscount && addon.originalPrice != null && addon.originalPrice !== addon.price && (
                         <span className="text-sm text-white/40 line-through">₱{addon.originalPrice.toLocaleString()}</span>
+                      )}
+                      {addon.variesBySize && addon.price > 0 && (
+                        <span className="text-xs font-bold uppercase tracking-wider text-white/50">From</span>
                       )}
                       <span className="text-2xl font-black text-[#D4A843]">
                         {addon.price === 0 ? "FREE" : `+₱${addon.price.toLocaleString()}`}

@@ -32,13 +32,33 @@ export const POOLS = {
   },
 }
 
+// Vehicle sizes, smallest first. Prices for services and add-ons are set per size
+// in the admin pricing page (XS = Compact/Hatch ... XL = Lifted/Van/L300).
+export const VEHICLE_TYPES = [
+  "Compact/Hatch",
+  "Sedan Type",
+  "APV/AUV",
+  "SUV/Pick-up",
+  "Lifted/Van/L300",
+] as const
+
+export const VEHICLE_SIZE_LABELS: Record<string, string> = {
+  "Compact/Hatch": "XS",
+  "Sedan Type": "Small",
+  "APV/AUV": "Medium",
+  "SUV/Pick-up": "Large",
+  "Lifted/Van/L300": "XL",
+}
+
 export const ADDON_DURATIONS: Record<string, number> = {
   "Headlight Restoration": 120,
   "Engine Bay Cleaning": 30,
   "Back to Zero Sanitation": 5,
   "Water Spot Treatment": 10,
-  "Hydrophobic Treatment": 10,
+  "Interior Refresh": 30,
   "Deluxe Interior Detail": 30,
+  "Interior Detail": 120,
+  "Car Ceramic Booster": 480,
   "Free Paint Check": 10,
 }
 

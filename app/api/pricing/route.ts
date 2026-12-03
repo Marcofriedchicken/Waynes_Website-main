@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
 import { FREE_PAINT_CHECK, isDecemberPromoActive } from '@/lib/promo-config'
+import { VEHICLE_TYPES } from '@/lib/services.config'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -35,6 +36,12 @@ interface AddOn {
   price: number
   duration_minutes: number
   active: boolean
+}
+
+interface AddOnPrice {
+  add_on_id: string
+  vehicle_type: string
+  price: number
 }
 
 interface ShopItem {
@@ -106,10 +113,11 @@ export async function GET() {
     const now = new Date()
 
     // Fetch all data in parallel
-    const [servicesRes, pricesRes, addOnsRes, shopItemsRes, promosRes] = await Promise.all([
+    const [servicesRes, pricesRes, addOnsRes, addOnPricesRes, shopItemsRes, promosRes] = await Promise.all([
       client.from('services').select('*').eq('active', true),
       client.from('service_prices').select('*'),
       client.from('add_ons').select('*').eq('active', true),
+      client.from('add_on_prices').select('*'),
       client.from('shop_items').select('*').eq('active', true),
       client.from('promotions').select('*'),
     ])
@@ -117,6 +125,10 @@ export async function GET() {
     const services: Service[] = servicesRes.data || []
     const prices: ServicePrice[] = pricesRes.data || []
     const addOns: AddOn[] = addOnsRes.data || []
+    // Per-size add-on prices. If the table is missing or an add-on has no row
+    // for a size, that size falls back to the add-on's single price.
+    if (addOnPricesRes.error) console.warn('add_on_prices not available:', addOnPricesRes.error.message)
+    const addOnPrices: AddOnPrice[] = addOnPricesRes.data || []
     const shopItems: ShopItem[] = shopItemsRes.data || []
     const promotions: Promotion[] = promosRes.data || []
     const siteWidePromos = promotions.filter(p => !p.service_id && !p.add_on_id && !p.shop_item_id)
@@ -131,15 +143,7 @@ export async function GET() {
 
       const vehicleTypesPricing: Record<string, { price: number; effective_price: number; active_promo_label: string | null }> = {}
 
-      const vehicleTypes = [
-        'Compact/Hatch',
-        'Sedan Type',
-        'APV/AUV',
-        'SUV/Pick-up',
-        'Lifted/Van/L300',
-      ]
-
-      vehicleTypes.forEach(vehicleType => {
+      VEHICLE_TYPES.forEach(vehicleType => {
         const priceRow = servicePrices.find(p => p.vehicle_type === vehicleType)
         const price = priceRow?.price || 0
 
@@ -167,23 +171,45 @@ export async function GET() {
       }
     })
 
-    // Build add-ons with promo pricing
+    // Build add-ons with promo pricing, per vehicle size
+    const promoLabel = (promo: Promotion | null) =>
+      promo ? `${promo.discount_type === 'percent' ? promo.discount_value + '%' : '₱' + promo.discount_value} OFF` : null
+
     const addOnsWithPricing = addOns.map(addon => {
       const addonPromos = [
         ...promotions.filter(p => p.add_on_id === addon.id),
         ...siteWidePromos,
       ]
-      const { promo, discount } = findBestPromo(addonPromos, now, addon.price)
-      const effective_price = Math.max(0, addon.price - discount)
+
+      const sizePrices: Record<string, {
+        price: number
+        effective_price: number
+        active_promo_label: string | null
+      }> = {}
+      VEHICLE_TYPES.forEach(vehicleType => {
+        const row = addOnPrices.find(p => p.add_on_id === addon.id && p.vehicle_type === vehicleType)
+        const price = Number(row?.price ?? addon.price ?? 0)
+        const { promo, discount } = findBestPromo(addonPromos, now, price)
+        sizePrices[vehicleType] = {
+          price,
+          effective_price: Math.max(0, price - discount),
+          active_promo_label: promoLabel(promo),
+        }
+      })
+
+      // "Starting at" price = smallest vehicle size
+      const base = sizePrices[VEHICLE_TYPES[0]]
+      const { promo } = findBestPromo(addonPromos, now, base.price)
 
       return {
         id: addon.id,
         slug: addon.slug,
         name: addon.name,
-        price: addon.price,
-        effective_price,
+        price: base.price,
+        effective_price: base.effective_price,
+        prices: sizePrices as Record<string, { price: number; effective_price: number; active_promo_label: string | null }> | null,
         duration_minutes: addon.duration_minutes,
-        active_promo_label: promo ? `${promo.discount_type === 'percent' ? promo.discount_value + '%' : '₱' + promo.discount_value} OFF` : null,
+        active_promo_label: promoLabel(promo),
         active_promo_discount: promo ? promo.discount_value : null,
         active_promo_discount_type: promo ? promo.discount_type : null,
         promo_label: promo?.label || null,
@@ -199,6 +225,7 @@ export async function GET() {
         name: FREE_PAINT_CHECK.name,
         price: 0,
         effective_price: 0,
+        prices: null,
         duration_minutes: FREE_PAINT_CHECK.durationMinutes,
         active_promo_label: null,
         active_promo_discount: null,
