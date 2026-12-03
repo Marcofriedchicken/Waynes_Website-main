@@ -2,19 +2,31 @@
 
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Menu, X, Phone } from "lucide-react"
+import { Menu, X, Phone, ChevronDown } from "lucide-react"
 import { useContactModal } from "@/hooks/use-contact-modal"
 import { PromoBanner } from "@/components/promo-banner"
 
-const navLinks = [
-  { name: "SERVICES", href: "#services" },
-  { name: "SPECIAL SERVICES", href: "#add-ons" },
+type NavLink = {
+  name: string
+  href: string
+  children?: { name: string; href: string }[]
+}
+
+// "Why Us" and "Reviews" stay on the homepage as scroll sections;
+// "Find Us" and "Contact" are one link that lands on the map + contact area.
+const navLinks: NavLink[] = [
+  {
+    name: "SERVICES",
+    href: "#services",
+    children: [
+      { name: "PACKAGES", href: "#services" },
+      { name: "SPECIAL SERVICES", href: "#add-ons" },
+    ],
+  },
   { name: "OUR WORK", href: "#our-work" },
-  { name: "WHY US", href: "#why-us" },
   { name: "SHOP", href: "#shop" },
-  { name: "REVIEWS", href: "#reviews" },
-  { name: "FIND US", href: "#find-us" },
-  { name: "CONTACT", href: "#contact" },
+  { name: "ABOUT", href: "#team" },
+  { name: "CONTACT", href: "#find-us" },
 ]
 
 // Logo component using the W mark image
@@ -107,21 +119,47 @@ export function Navbar({ onBookNow }: NavbarProps) {
             {/* Centered Desktop Navigation */}
             <div className="hidden md:flex items-center justify-center flex-1 px-4 2xl:px-8">
               <div className="flex items-center gap-4 xl:gap-5 2xl:gap-8">
-                {navLinks.map((link) => (
-                  <motion.a
-                    key={link.name}
-                    href={link.href}
-                    onClick={(e) => handleNavClick(e, link.href)}
-                    className={
-                      link.isButton
-                        ? "bg-[#ED0407] text-white px-5 py-2.5 rounded-full font-semibold text-sm transition-all hover:bg-[#ED0407]/90"
-                        : "text-white/80 hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap"
-                    }
-                    whileHover={link.isButton ? { scale: 1.02 } : { y: -2, transition: { duration: 0.12 } }}
-                  >
-                    {link.name}
-                  </motion.a>
-                ))}
+                {navLinks.map((link) =>
+                  link.children ? (
+                    <div key={link.name} className="relative group">
+                      <motion.a
+                        href={link.href}
+                        onClick={(e) => handleNavClick(e, link.href)}
+                        className="flex items-center gap-1 text-white/80 hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap"
+                        whileHover={{ y: -2, transition: { duration: 0.12 } }}
+                        aria-haspopup="true"
+                      >
+                        {link.name}
+                        <ChevronDown className="w-3.5 h-3.5 transition-transform duration-150 group-hover:rotate-180" />
+                      </motion.a>
+                      {/* Dropdown */}
+                      <div className="absolute left-1/2 -translate-x-1/2 top-full pt-3 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150">
+                        <div className="min-w-[200px] bg-[#0A0A0A]/95 backdrop-blur-md border border-white/10 rounded-md shadow-lg py-2">
+                          {link.children.map((child) => (
+                            <a
+                              key={child.name}
+                              href={child.href}
+                              onClick={(e) => handleNavClick(e, child.href)}
+                              className="block px-4 py-2 text-white/80 hover:text-white hover:bg-white/5 transition-colors text-sm tracking-wider whitespace-nowrap"
+                            >
+                              {child.name}
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <motion.a
+                      key={link.name}
+                      href={link.href}
+                      onClick={(e) => handleNavClick(e, link.href)}
+                      className="text-white/80 hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap"
+                      whileHover={{ y: -2, transition: { duration: 0.12 } }}
+                    >
+                      {link.name}
+                    </motion.a>
+                  ),
+                )}
               </div>
             </div>
 
@@ -165,14 +203,29 @@ export function Navbar({ onBookNow }: NavbarProps) {
             >
               <div className="px-4 py-6 space-y-4">
                 {navLinks.map((link) => (
-                  <a
-                    key={link.name}
-                    href={link.href}
-                    onClick={(e) => handleNavClick(e, link.href)}
-                    className="block text-white/80 hover:text-white transition-colors font-medium py-2 tracking-wider"
-                  >
-                    {link.name}
-                  </a>
+                  <div key={link.name}>
+                    <a
+                      href={link.href}
+                      onClick={(e) => handleNavClick(e, link.href)}
+                      className="block text-white/80 hover:text-white transition-colors font-medium py-2 tracking-wider"
+                    >
+                      {link.name}
+                    </a>
+                    {link.children && (
+                      <div className="pl-4 border-l border-white/10 space-y-1">
+                        {link.children.map((child) => (
+                          <a
+                            key={child.name}
+                            href={child.href}
+                            onClick={(e) => handleNavClick(e, child.href)}
+                            className="block text-white/60 hover:text-white transition-colors text-sm py-1.5 tracking-wider"
+                          >
+                            {child.name}
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 ))}
                 <div className="pt-4 border-t border-white/10">
                   <button
