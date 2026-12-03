@@ -97,7 +97,7 @@ const ADDON_DURATIONS: Record<string, number> = {
   "Interior Refresh": 30,
   "Deluxe Interior Detail": 30,
   "Interior Detail": 240,
-  "Car Ceramic Booster": 480,
+  "Car Ceramic Booster": 180,
   "Free Paint Check": 10,
 }
 
