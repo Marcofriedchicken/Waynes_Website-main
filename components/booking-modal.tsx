@@ -886,7 +886,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       </div>
                     )}
 
-                    {/* Partner / referral code (optional), e.g. CSMOTORS from a partner's referral card */}
+                    {/* Partner / referral code (optional), e.g. TEN8NINE from a partner's referral card */}
                     <div className="space-y-2 pt-4 border-t border-gray-100">
                       <label htmlFor="referral-code" className="block text-xs font-bold text-gray-700 tracking-wider">
                         PARTNER OR REFERRAL CODE (OPTIONAL)
@@ -897,12 +897,12 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                         aria-describedby="referral-code-status"
                         type="text"
                         value={referralCode}
-                        onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
-                        placeholder="e.g. CSMOTORS"
+                        onChange={(e) => setReferralCode(e.target.value)}
+                        placeholder="Code on your referral card"
                         autoCapitalize="characters"
                         autoComplete="off"
                         maxLength={30}
-                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none text-gray-900 placeholder-gray-400 uppercase tracking-wider ${
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none text-gray-900 placeholder-gray-400 tracking-wider ${
                           codeCheck?.status === "invalid" || codeCheck?.status === "rate_limited"
                             ? "border-red-400 focus:border-red-500"
                             : codeCheck?.status === "valid"
@@ -912,7 +912,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       />
                       <div id="referral-code-status" aria-live="polite" className="text-xs">
                         {!normalizedCode && (
-                          <p className="text-gray-500">Got a referral card from one of our partners? Enter the code printed on it.</p>
+                          <p className="text-gray-500">Got a referral card from one of our partners? Enter the code exactly as printed, in capital letters.</p>
                         )}
                         {normalizedCode && codeCheck?.status === "checking" && <p className="text-gray-500">Checking code…</p>}
                         {codeCheck?.code === normalizedCode && codeCheck.status === "valid" && (
@@ -923,7 +923,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                         )}
                         {codeCheck?.code === normalizedCode && codeCheck.status === "invalid" && (
                           <p className="text-red-600">
-                            We couldn&apos;t find that code. Check the spelling on your card, or{" "}
+                            We couldn&apos;t find that code. Type it exactly as printed on your card (capital letters, no spaces), or{" "}
                             <button type="button" onClick={() => setReferralCode("")} className="font-semibold underline">
                               clear it
                             </button>{" "}

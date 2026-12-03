@@ -6,7 +6,7 @@ import { normalizeReferralCode } from "@/lib/referral-code"
 // the Partners table in Airtable. The Airtable token stays on the server: the
 // browser only learns whether the code is valid and the partner's name.
 //
-// POST { code: "CSMOTORS" } →
+// POST { code: "TEN8NINE" } →
 //   200 { status: "valid", code, partnerName }
 //   200 { status: "invalid", code }
 //   200 { status: "unavailable", code }  Airtable couldn't be reached; the form lets the customer continue

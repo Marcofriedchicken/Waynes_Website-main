@@ -17,7 +17,7 @@ type HubSpotContactInput = {
     medium?: string
     campaign?: string
   } | null
-  // Partner / referral code from the booking form, e.g. CSMOTORS
+  // Partner / referral code from the booking form, e.g. TEN8NINE
   referralCode?: string
 }
 

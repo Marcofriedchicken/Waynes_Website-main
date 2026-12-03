@@ -3,12 +3,14 @@
 //                 Stage "New"; a booking moves them to "Paint check booked" or "Booked".
 //   Customers   — added on their first booking (matched on phone number).
 //   Jobs table  — one row per booking (Status "Booked"), linked to its Lead and Customer.
-//                 A partner code (e.g. CSMOTORS) is saved in "Referral code used" and,
+//                 A partner code (e.g. TEN8NINE) is saved in "Referral code used" and,
 //                 when it matches a Partners row's "Partner code", links the job to that partner.
 //
 // Does nothing unless AIRTABLE_TOKEN and AIRTABLE_BASE_ID are set, and never
 // throws — a failed Airtable write must not break a lead or booking.
 // Table names can be changed with AIRTABLE_LEADS_TABLE / AIRTABLE_JOBS_TABLE.
+
+import { isWellFormedReferralCode } from "@/lib/referral-code"
 
 type LeadSourceInput = { source?: string; medium?: string; campaign?: string } | null | undefined
 type Vehicle = { make?: string; model?: string; year?: string; type?: string }
@@ -128,22 +130,25 @@ export type PartnerCodeCheck =
 
 /**
  * Looks up a partner / referral code in the Partners table's "Partner code"
- * column, e.g. CSMOTORS. Matching ignores case, spaces and symbols.
- * Pass a code already run through normalizeReferralCode (A-Z and 0-9 only).
+ * column, e.g. TEN8NINE. Matching is exact: capital letters and digits only,
+ * no spaces, so "ten8nine" or "TEN 8 NINE" are not found.
  */
 export async function checkPartnerCode(code: string): Promise<PartnerCodeCheck> {
   const cfg = config()
-  if (!code || !/^[A-Z0-9]+$/.test(code)) return { status: "invalid" }
+  if (!code || !isWellFormedReferralCode(code)) return { status: "invalid" }
   if (!cfg) return { status: "unavailable" }
   try {
-    // Codes are already normalised to A-Z/0-9, so they're safe inside the formula
-    const formula = encodeURIComponent(`UPPER(REGEX_REPLACE({Partner code}&'','[^A-Za-z0-9]',''))='${code}'`)
-    const res = await request("GET", `${encodeURIComponent(cfg.partnersTable)}?maxRecords=1&filterByFormula=${formula}`)
+    // The code is only A-Z/0-9 here, so it's safe inside the formula
+    const formula = encodeURIComponent(`TRIM({Partner code}&'')='${code}'`)
+    const res = await request("GET", `${encodeURIComponent(cfg.partnersTable)}?maxRecords=10&filterByFormula=${formula}`)
     if (!res.ok) {
       console.error(`✗ Airtable ${cfg.partnersTable} lookup failed:`, res.status, JSON.stringify(res.data))
       return { status: "unavailable" }
     }
-    const record = (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0]
+    // Airtable's "=" may ignore upper/lower case, so confirm the exact match here
+    const record = (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.find(
+      (r) => typeof r.fields["Partner code"] === "string" && (r.fields["Partner code"] as string).trim() === code,
+    )
     if (!record) return { status: "invalid" }
     const name = typeof record.fields.Partner === "string" ? record.fields.Partner.trim() : ""
     return { status: "valid", partnerId: record.id, partnerName: name }
@@ -153,7 +158,7 @@ export async function checkPartnerCode(code: string): Promise<PartnerCodeCheck> 
   }
 }
 
-/** Finds the Partners row whose "Partner code" matches, e.g. CSMOTORS. */
+/** Finds the Partners row whose "Partner code" matches exactly, e.g. TEN8NINE. */
 async function findPartnerByCode(code: string): Promise<string | null> {
   const result = await checkPartnerCode(code)
   return result.status === "valid" ? result.partnerId : null
