@@ -120,23 +120,43 @@ async function findLeadByEmail(table: string, email: string): Promise<{ id: stri
   return (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0] || null
 }
 
-/** Finds the Partners row whose "Partner code" matches, e.g. CSMOTORS. */
-async function findPartnerByCode(code: string): Promise<string | null> {
+export type PartnerCodeCheck =
+  | { status: "valid"; partnerId: string; partnerName: string }
+  | { status: "invalid" }
+  // Airtable isn't set up or didn't answer, so the code couldn't be checked
+  | { status: "unavailable" }
+
+/**
+ * Looks up a partner / referral code in the Partners table's "Partner code"
+ * column, e.g. CSMOTORS. Matching ignores case, spaces and symbols.
+ * Pass a code already run through normalizeReferralCode (A-Z and 0-9 only).
+ */
+export async function checkPartnerCode(code: string): Promise<PartnerCodeCheck> {
   const cfg = config()
-  if (!cfg || !code) return null
+  if (!code || !/^[A-Z0-9]+$/.test(code)) return { status: "invalid" }
+  if (!cfg) return { status: "unavailable" }
   try {
     // Codes are already normalised to A-Z/0-9, so they're safe inside the formula
     const formula = encodeURIComponent(`UPPER(REGEX_REPLACE({Partner code}&'','[^A-Za-z0-9]',''))='${code}'`)
     const res = await request("GET", `${encodeURIComponent(cfg.partnersTable)}?maxRecords=1&filterByFormula=${formula}`)
     if (!res.ok) {
       console.error(`✗ Airtable ${cfg.partnersTable} lookup failed:`, res.status, JSON.stringify(res.data))
-      return null
+      return { status: "unavailable" }
     }
-    return (res.data as { records?: { id: string }[] }).records?.[0]?.id || null
+    const record = (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0]
+    if (!record) return { status: "invalid" }
+    const name = typeof record.fields.Partner === "string" ? record.fields.Partner.trim() : ""
+    return { status: "valid", partnerId: record.id, partnerName: name }
   } catch (err) {
     console.error("✗ Airtable partner lookup failed:", err)
-    return null
+    return { status: "unavailable" }
   }
+}
+
+/** Finds the Partners row whose "Partner code" matches, e.g. CSMOTORS. */
+async function findPartnerByCode(code: string): Promise<string | null> {
+  const result = await checkPartnerCode(code)
+  return result.status === "valid" ? result.partnerId : null
 }
 
 /** Finds a customer by phone (last 10 digits, so 0917… and +63917… match) or adds them. */

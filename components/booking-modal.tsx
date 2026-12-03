@@ -128,6 +128,13 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const [vehicleYear, setVehicleYear] = useState("")
   const [vehicleType, setVehicleType] = useState("")
   const [referralCode, setReferralCode] = useState("")
+  // Result of checking the partner / referral code against Airtable (via /api/referral-code)
+  const [codeCheck, setCodeCheck] = useState<{
+    code: string
+    status: "checking" | "valid" | "invalid" | "unavailable" | "rate_limited"
+    partnerName?: string
+  } | null>(null)
+  const [codeRetry, setCodeRetry] = useState(0)
   const [selectedDate, setSelectedDate] = useState<string>("")
   const [selectedTime, setSelectedTime] = useState("")
   const [slots, setSlots] = useState<Slot[]>([])
@@ -393,6 +400,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     setVehicleYear("")
     setVehicleType("")
     setReferralCode("")
+    setCodeCheck(null)
     setSelectedDate("")
     setSelectedTime("")
     setSlots([])
@@ -404,6 +412,50 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     onClose()
   }
 
+  // Check the partner / referral code shortly after the customer stops typing
+  const normalizedCode = normalizeReferralCode(referralCode)
+  useEffect(() => {
+    if (!normalizedCode) {
+      setCodeCheck(null)
+      return
+    }
+    if (codeCheck?.code === normalizedCode && codeCheck.status !== "rate_limited") return
+    let cancelled = false
+    setCodeCheck({ code: normalizedCode, status: "checking" })
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch("/api/referral-code", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code: normalizedCode }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (cancelled) return
+        const status =
+          res.status === 429
+            ? "rate_limited"
+            : data.status === "valid" || data.status === "invalid"
+              ? data.status
+              : "unavailable"
+        setCodeCheck({ code: normalizedCode, status, partnerName: data.partnerName })
+      } catch {
+        // Network problem: don't block the booking over an optional field
+        if (!cancelled) setCodeCheck({ code: normalizedCode, status: "unavailable" })
+      }
+    }, 600)
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [normalizedCode, codeRetry])
+
+  // Empty code = fine (it's optional). A typed code must be found in Airtable,
+  // unless Airtable couldn't be reached, in which case the booking still goes through.
+  const referralCodeOk =
+    !normalizedCode ||
+    (codeCheck?.code === normalizedCode && (codeCheck.status === "valid" || codeCheck.status === "unavailable"))
+
   const canProceed = () => {
     switch (step) {
       case 1:
@@ -414,7 +466,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
           !serviceUnavailable &&
           vehicleMake !== "" &&
           vehicleMake !== "Select make" &&
-          vehicleType !== ""
+          vehicleType !== "" &&
+          referralCodeOk
         )
       default:
         return false
@@ -840,6 +893,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       </label>
                       <input
                         id="referral-code"
+                        aria-invalid={codeCheck?.status === "invalid" || codeCheck?.status === "rate_limited"}
+                        aria-describedby="referral-code-status"
                         type="text"
                         value={referralCode}
                         onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
@@ -847,11 +902,47 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                         autoCapitalize="characters"
                         autoComplete="off"
                         maxLength={30}
-                        className="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:outline-none focus:border-[#D4A843] text-gray-900 placeholder-gray-400 uppercase tracking-wider"
+                        className={`w-full px-4 py-3 border-2 rounded-xl focus:outline-none text-gray-900 placeholder-gray-400 uppercase tracking-wider ${
+                          codeCheck?.status === "invalid" || codeCheck?.status === "rate_limited"
+                            ? "border-red-400 focus:border-red-500"
+                            : codeCheck?.status === "valid"
+                              ? "border-green-500 focus:border-green-600"
+                              : "border-gray-200 focus:border-[#D4A843]"
+                        }`}
                       />
-                      <p className="text-xs text-gray-500">
-                        Got a referral card from one of our partners? Enter the code printed on it.
-                      </p>
+                      <div id="referral-code-status" aria-live="polite" className="text-xs">
+                        {!normalizedCode && (
+                          <p className="text-gray-500">Got a referral card from one of our partners? Enter the code printed on it.</p>
+                        )}
+                        {normalizedCode && codeCheck?.status === "checking" && <p className="text-gray-500">Checking code…</p>}
+                        {codeCheck?.code === normalizedCode && codeCheck.status === "valid" && (
+                          <p className="flex items-center gap-1 font-semibold text-green-700">
+                            <Check className="w-3.5 h-3.5" />
+                            Code applied{codeCheck.partnerName ? `: ${codeCheck.partnerName}` : ""}
+                          </p>
+                        )}
+                        {codeCheck?.code === normalizedCode && codeCheck.status === "invalid" && (
+                          <p className="text-red-600">
+                            We couldn&apos;t find that code. Check the spelling on your card, or{" "}
+                            <button type="button" onClick={() => setReferralCode("")} className="font-semibold underline">
+                              clear it
+                            </button>{" "}
+                            to continue without a code.
+                          </p>
+                        )}
+                        {codeCheck?.code === normalizedCode && codeCheck.status === "rate_limited" && (
+                          <p className="text-red-600">
+                            Too many tries. Please wait a minute, then{" "}
+                            <button type="button" onClick={() => setCodeRetry((n) => n + 1)} className="font-semibold underline">
+                              try again
+                            </button>
+                            .
+                          </p>
+                        )}
+                        {codeCheck?.code === normalizedCode && codeCheck.status === "unavailable" && (
+                          <p className="text-gray-500">We&apos;ll confirm this code when we receive your booking.</p>
+                        )}
+                      </div>
                     </div>
                   </motion.div>
                 )}

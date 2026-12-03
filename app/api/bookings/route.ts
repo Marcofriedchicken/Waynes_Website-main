@@ -3,7 +3,7 @@ import nodemailer from "nodemailer"
 import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
-import { addAirtableBooking, airtableSourceLabel } from "@/lib/airtable"
+import { addAirtableBooking, airtableSourceLabel, checkPartnerCode } from "@/lib/airtable"
 import { normalizeReferralCode } from "@/lib/referral-code"
 import {
   appendBookingToSheet,
@@ -235,6 +235,13 @@ export async function POST(request: Request) {
   try {
     const payload = (await request.json()) as BookingPayload
     payload.referralCode = normalizeReferralCode(payload.referralCode)
+    // Check the code again on the server: the form only lets valid codes through,
+    // but a request could skip the form. An unknown code is dropped so no partner
+    // gets credit for it; if Airtable can't be reached the code is kept as typed.
+    if (payload.referralCode && (await checkPartnerCode(payload.referralCode)).status === "invalid") {
+      console.warn(`⚠ Booking used unknown referral code ${payload.referralCode}; dropped`)
+      payload.referralCode = ""
+    }
     payload.addons = Array.isArray(payload.addons) ? payload.addons : []
     const isCalendlyBooking = Boolean(payload.calendlyEventUri)
 
