@@ -7,7 +7,7 @@ import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover
 import { services } from "./services-section"
 import { getLeadSource } from "@/lib/lead-source"
 import { PROMO_ADDON_ID } from "@/lib/booking-events"
-import { normalizeReferralCode } from "@/lib/referral-code"
+import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import { VEHICLE_TYPES, VEHICLE_SIZE_LABELS } from "@/lib/services.config"
 
 // How many days ahead customers can book
@@ -259,8 +259,15 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     // One service per booking: picking another one replaces it, tapping it again removes it
     setSelectedServices((prev) => (prev.includes(id) ? [] : [id]))
 
-  const calculateTotal = () =>
+  // Price before any partner-code discount
+  const calculateSubtotal = () =>
     servicesPrice + activeAddOns.reduce((sum, a) => sum + a.price, 0)
+  // 5% off when the customer entered a partner code that was found in Airtable
+  const calculateDiscount = () =>
+    normalizedCode && codeCheck?.code === normalizedCode && codeCheck.status === "valid"
+      ? partnerCodeDiscount(calculateSubtotal())
+      : 0
+  const calculateTotal = () => calculateSubtotal() - calculateDiscount()
 
   const calculateEstimatedDuration = () =>
     selectedServicesData.reduce((sum, s) => sum + (s.durationMinutes || 0), 0) + activeAddOns.reduce((sum, a) => sum + a.durationMinutes, 0)
@@ -510,6 +517,9 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const priceBreakdown = [
     ...selectedServicesData.map((s) => ({ label: s.title, value: formatCurrency(priceFor(s)) })),
     ...activeAddOns.map((a) => ({ label: `+ ${a.name}`, value: formatCurrency(a.price) })),
+    ...(calculateDiscount() > 0
+      ? [{ label: `Partner discount (${PARTNER_CODE_DISCOUNT_PERCENT}%)`, value: `−${formatCurrency(calculateDiscount())}` }]
+      : []),
   ]
 
   const inputClass =
@@ -611,7 +621,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                             {priceBreakdown.map((item) => (
                               <div key={item.label} className="flex justify-between items-center">
                                 <span className="font-medium text-gray-900">{item.label}</span>
-                                <span className={`font-semibold ${item.label.startsWith("+ ") ? "text-emerald-600" : "text-[#D4A843]"}`}>
+                                <span className={`font-semibold ${item.label.startsWith("+ ") || item.label.startsWith("Partner discount") ? "text-emerald-600" : "text-[#D4A843]"}`}>
                                   {item.value}
                                 </span>
                               </div>
@@ -879,6 +889,12 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                             <span className="font-bold text-[#D4A843]">{formatCurrency(a.price)}</span>
                           </div>
                         ))}
+                        {calculateDiscount() > 0 && (
+                          <div className="flex justify-between gap-3 text-emerald-700">
+                            <span>Partner discount ({PARTNER_CODE_DISCOUNT_PERCENT}% off)</span>
+                            <span className="font-bold">−{formatCurrency(calculateDiscount())}</span>
+                          </div>
+                        )}
                         <div className="flex justify-between gap-3 border-t border-[#D4A843]/30 pt-1 font-semibold text-gray-900">
                           <span>Estimated total ({vehicleType})</span>
                           <span className="text-[#D4A843]">{formatCurrency(calculateTotal())}</span>
@@ -918,7 +934,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                         {codeCheck?.code === normalizedCode && codeCheck.status === "valid" && (
                           <p className="flex items-center gap-1 font-semibold text-green-700">
                             <Check className="w-3.5 h-3.5" />
-                            Code applied{codeCheck.partnerName ? `: ${codeCheck.partnerName}` : ""}
+                            Code applied{codeCheck.partnerName ? `: ${codeCheck.partnerName}` : ""} · {PARTNER_CODE_DISCOUNT_PERCENT}% off your booking
                           </p>
                         )}
                         {codeCheck?.code === normalizedCode && codeCheck.status === "invalid" && (
@@ -1083,6 +1099,12 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       {scheduleLabel && <Row label="Schedule" value={scheduleLabel} />}
                       <Row label="Estimated Duration" value={formatDuration(calculateEstimatedDuration())} />
                       <Row label="Phone" value={phone} />
+                      {calculateDiscount() > 0 && (
+                        <Row
+                          label={`Partner discount (${PARTNER_CODE_DISCOUNT_PERCENT}%, ${normalizedCode})`}
+                          value={`−${formatCurrency(calculateDiscount())}`}
+                        />
+                      )}
                       <div className="pt-3 border-t border-gray-200 flex justify-between">
                         <span className="text-gray-900 font-bold">Estimated Total</span>
                         <span className="font-bold text-[#D4A843]">{formatCurrency(calculateTotal())}</span>

@@ -266,6 +266,8 @@ export async function addAirtableBooking(input: LeadInput & {
   addons: string[]
   totalAmount: number
   appointmentStartIso?: string | null
+  // Partner-code discount already taken off totalAmount
+  discountAmount?: number
 }) {
   const cfg = config()
   if (!cfg) return
@@ -282,6 +284,7 @@ export async function addAirtableBooking(input: LeadInput & {
     `Booked: ${everything.join(", ") || "—"}`,
     `Tracking: ${describeSource(input.leadSource)}`,
     input.referralCode ? `Referral code: ${input.referralCode}` : "",
+    input.discountAmount ? `Partner discount: -₱${input.discountAmount.toLocaleString()} (Price is after the discount)` : "",
   ]
     .filter(Boolean)
     .join("\n")
