@@ -331,7 +331,7 @@ export async function POST(request: Request) {
       `Vehicle: ${payload.vehicle.make} ${payload.vehicle.model || ""}`.trim(),
       `Year: ${payload.vehicle.year || "N/A"}`,
       `Service: ${payload.serviceTitle}`,
-      `Add-ons:\n${addonsText}`,
+      `Special services:\n${addonsText}`,
       `Schedule: ${slotLabel}`,
       `Estimated Duration: ${durationLabel}`,
       payload.overnight ? `Overnight booking: Vehicle ready next day.` : null,
@@ -373,7 +373,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
-              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Add-ons:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>
+              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>
               ${payload.addons.length > 0 ? `<p style="margin:0 0 8px; white-space:pre-line; color:#FFFFFF;">${addonsText}</p>` : ""}
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Schedule:</strong> ${slotLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Estimated Time:</strong> ${durationLabel}</p>
@@ -408,7 +408,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
-              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Add-ons:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>
+              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>
               ${payload.addons.length > 0 ? `<p style="margin:0 0 8px; white-space:pre-line; color:#FFFFFF;">${addonsText}</p>` : ""}
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Schedule:</strong> ${slotLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Estimated Time:</strong> ${durationLabel}</p>
