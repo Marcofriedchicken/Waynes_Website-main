@@ -26,7 +26,7 @@ update public.add_ons set name = 'Interior Refresh' where slug = 'deluxe-interio
 
 -- 4. New add-ons
 insert into public.add_ons (slug, name, price, duration_minutes, active)
-select 'interior-detail', 'Interior Detail', 4000, 120, true
+select 'interior-detail', 'Interior Detail', 4000, 240, true
 where not exists (select 1 from public.add_ons where slug = 'interior-detail');
 
 insert into public.add_ons (slug, name, price, duration_minutes, active)
