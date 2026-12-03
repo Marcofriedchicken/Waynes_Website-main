@@ -8,7 +8,7 @@ import { PromoBanner } from "@/components/promo-banner"
 
 const navLinks = [
   { name: "SERVICES", href: "#services" },
-  { name: "ADD-ONS", href: "#add-ons" },
+  { name: "SPECIAL SERVICES", href: "#add-ons" },
   { name: "OUR WORK", href: "#our-work" },
   { name: "WHY US", href: "#why-us" },
   { name: "SHOP", href: "#shop" },
@@ -105,8 +105,8 @@ export function Navbar({ onBookNow }: NavbarProps) {
             </motion.a>
 
             {/* Centered Desktop Navigation */}
-            <div className="hidden md:flex items-center justify-center flex-1 px-8">
-              <div className="flex items-center gap-5 xl:gap-8">
+            <div className="hidden md:flex items-center justify-center flex-1 px-4 2xl:px-8">
+              <div className="flex items-center gap-4 xl:gap-5 2xl:gap-8">
                 {navLinks.map((link) => (
                   <motion.a
                     key={link.name}

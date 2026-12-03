@@ -89,8 +89,6 @@ const vehicleMakes = [
 
 const vehicleTypes: string[] = [...VEHICLE_TYPES]
 
-// Essential Wash is booked on its own: picking it clears other services.
-const SOLO_SERVICE_ID = "essential-wash"
 
 const yearRange = Array.from({ length: 30 }, (_, i) => (2026 - i).toString())
 
@@ -187,13 +185,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   useEffect(() => {
     if (!isOpen) return
     if (initialServiceId) {
-      setSelectedServices((prev) =>
-        prev.includes(initialServiceId)
-          ? prev
-          : initialServiceId === SOLO_SERVICE_ID
-            ? [initialServiceId]
-            : [...prev.filter((x) => x !== SOLO_SERVICE_ID), initialServiceId],
-      )
+      // One service per booking
+      setSelectedServices([initialServiceId])
     }
     const extras = [initialAddOnId, initialShopItemId].filter((id): id is string => Boolean(id))
     if (extras.length > 0) {
@@ -256,13 +249,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
       selectedServicesData.some((s) => priceFor(s) === undefined))
 
   const toggleService = (id: string) =>
-    setSelectedServices((prev) => {
-      if (prev.includes(id)) return prev.filter((x) => x !== id)
-      // Essential Wash can only be booked as the one service
-      if (id === SOLO_SERVICE_ID) return [id]
-      return [...prev.filter((x) => x !== SOLO_SERVICE_ID), id]
-    })
-  const essentialWashPicked = selectedServices.includes(SOLO_SERVICE_ID)
+    // One service per booking: picking another one replaces it, tapping it again removes it
+    setSelectedServices((prev) => (prev.includes(id) ? [] : [id]))
 
   const calculateTotal = () =>
     servicesPrice + activeAddOns.reduce((sum, a) => sum + a.price, 0)
@@ -543,7 +531,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       <p className="text-xs text-gray-500 mt-1">
                         {vehicleType}
                         {activeAddOns.length > 0 &&
-                          ` · ${activeAddOns.length} extra${activeAddOns.length > 1 ? "s" : ""}`}
+                          ` · ${activeAddOns.length} special service${activeAddOns.length > 1 ? "s" : ""}`}
                         {` · ${formatDuration(calculateEstimatedDuration())}`}
                       </p>
                     </div>
@@ -697,13 +685,11 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                     {/* Service */}
                     <div className="space-y-3 pt-6 border-t border-gray-100">
                       <div>
-                        <h3 className="text-lg font-bold text-gray-900 mb-1">Select your services and add-ons</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-1">Select your service and special services</h3>
                         <p className="text-gray-500 text-sm">
-                          {essentialWashPicked
-                            ? "Essential Wash is booked on its own. You can still add extras below."
-                            : bookedAddOns.length > 0
-                              ? "Pick one or more, or skip this if you only want add-ons."
-                              : "Pick one or more. Tap again to remove."}
+                          {bookedAddOns.length > 0
+                            ? "Pick one service, or skip this if you only want special services."
+                            : "Pick one service. Tap another to switch."}
                         </p>
                       </div>
                       {serviceUnavailable && (
@@ -753,11 +739,11 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       ))}
                     </div>
 
-                    {/* Add-ons: tap to add as many as you like */}
+                    {/* Special services (add-ons): tap to add as many as you like */}
                     {allAddOns.some((a) => a.kind === "addon") && (
                       <div className="space-y-2">
                         <div>
-                          <p className="text-xs font-bold text-gray-700 tracking-wider">ADD-ONS (OPTIONAL)</p>
+                          <p className="text-xs font-bold text-gray-700 tracking-wider">SPECIAL SERVICES (OPTIONAL)</p>
                           <p className="text-gray-500 text-xs mt-0.5">
                             Tap to add. Pick as many as you like.{!vehicleType && " Prices shown are for the smallest size."}
                           </p>
@@ -1001,7 +987,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                       {!isAddOnOnly && (
                         <Row label={selectedServicesData.length > 1 ? "Services" : "Service"} value={servicesTitle} />
                       )}
-                      {activeAddOns.length > 0 && <Row label={isAddOnOnly ? "Add-ons" : "Extras"} value={activeAddOns.map((a) => a.name).join(", ")} />}
+                      {activeAddOns.length > 0 && <Row label="Special services" value={activeAddOns.map((a) => a.name).join(", ")} />}
                       <Row label="Vehicle" value={vehicleLabel || vehicleType} />
                       {scheduleLabel && <Row label="Schedule" value={scheduleLabel} />}
                       <Row label="Estimated Duration" value={formatDuration(calculateEstimatedDuration())} />
