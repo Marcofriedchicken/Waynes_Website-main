@@ -685,7 +685,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                     {/* Service */}
                     <div className="space-y-3 pt-6 border-t border-gray-100">
                       <div>
-                        <h3 className="text-lg font-bold text-gray-900 mb-1">Select your service and special services</h3>
+                        <h3 className="text-lg font-bold text-gray-900 mb-1">Select your service here</h3>
                         <p className="text-gray-500 text-sm">
                           {bookedAddOns.length > 0
                             ? "Pick one service, or skip this if you only want special services."
@@ -743,7 +743,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                     {allAddOns.some((a) => a.kind === "addon") && (
                       <div className="space-y-2">
                         <div>
-                          <p className="text-xs font-bold text-gray-700 tracking-wider">SPECIAL SERVICES (OPTIONAL)</p>
+                          <h3 className="text-lg font-bold text-gray-900">Special services</h3>
                           <p className="text-gray-500 text-xs mt-0.5">
                             Tap to add. Pick as many as you like.{!vehicleType && " Prices shown are for the smallest size."}
                           </p>
