@@ -29,6 +29,32 @@ const navLinks: NavLink[] = [
   { name: "CONTACT", href: "#find-us" },
 ]
 
+// Which nav link is "active" while each homepage section is on screen.
+// Sections mapped to null (hero, promo, Why Us, Reviews) show no underline.
+const sectionToNav: [string, string | null][] = [
+  ["home", null],
+  ["promo", null],
+  ["services", "SERVICES"],
+  ["add-ons", "SERVICES"],
+  ["our-work", "OUR WORK"],
+  ["why-us", null],
+  ["team", "ABOUT"],
+  ["shop", "SHOP"],
+  ["reviews", null],
+  ["find-us", "CONTACT"],
+  ["contact", "CONTACT"],
+]
+
+function ActiveUnderline() {
+  return (
+    <motion.span
+      layoutId="nav-active-underline"
+      className="absolute left-0 right-0 -bottom-2 h-0.5 bg-[#ED0407] rounded-full"
+      transition={{ type: "spring", stiffness: 500, damping: 40 }}
+    />
+  )
+}
+
 // Logo component using the W mark image
 function Logo({ className }: { className?: string }) {
   return (
@@ -59,13 +85,24 @@ interface NavbarProps {
 export function Navbar({ onBookNow }: NavbarProps) {
   const [isOpen, setIsOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
+  const [activeNav, setActiveNav] = useState<string | null>(null)
   const { openModal } = useContactModal()
 
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 50)
+
+      // The active section is the last one whose top has passed under the nav
+      const navHeight = document.querySelector("nav")?.getBoundingClientRect().height ?? 100
+      let current: string | null = null
+      for (const [id, navName] of sectionToNav) {
+        const el = document.getElementById(id)
+        if (el && el.getBoundingClientRect().top <= navHeight + 80) current = navName
+      }
+      setActiveNav(current)
     }
-    window.addEventListener("scroll", handleScroll)
+    handleScroll()
+    window.addEventListener("scroll", handleScroll, { passive: true })
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
@@ -95,9 +132,6 @@ export function Navbar({ onBookNow }: NavbarProps) {
       >
         <PromoBanner />
 
-        {/* Red accent line */}
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-48 h-0.5 bg-[#ED0407]" />
-        
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-24">
             <div className="hidden md:block w-10" />
@@ -125,12 +159,15 @@ export function Navbar({ onBookNow }: NavbarProps) {
                       <motion.a
                         href={link.href}
                         onClick={(e) => handleNavClick(e, link.href)}
-                        className="flex items-center gap-1 text-white/80 hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap"
+                        className={`relative flex items-center gap-1 hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap ${
+                          activeNav === link.name ? "text-white" : "text-white/80"
+                        }`}
                         whileHover={{ y: -2, transition: { duration: 0.12 } }}
                         aria-haspopup="true"
                       >
                         {link.name}
                         <ChevronDown className="w-3.5 h-3.5 transition-transform duration-150 group-hover:rotate-180" />
+                        {activeNav === link.name && <ActiveUnderline />}
                       </motion.a>
                       {/* Dropdown */}
                       <div className="absolute left-1/2 -translate-x-1/2 top-full pt-3 invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity duration-150">
@@ -153,10 +190,13 @@ export function Navbar({ onBookNow }: NavbarProps) {
                       key={link.name}
                       href={link.href}
                       onClick={(e) => handleNavClick(e, link.href)}
-                      className="text-white/80 hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap"
+                      className={`relative hover:text-white transition-colors duration-100 font-medium text-sm tracking-wider whitespace-nowrap ${
+                        activeNav === link.name ? "text-white" : "text-white/80"
+                      }`}
                       whileHover={{ y: -2, transition: { duration: 0.12 } }}
                     >
                       {link.name}
+                      {activeNav === link.name && <ActiveUnderline />}
                     </motion.a>
                   ),
                 )}
