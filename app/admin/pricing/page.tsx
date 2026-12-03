@@ -384,7 +384,7 @@ export default function AdminPricingPage() {
             onClick={() => setExpandedSection(expandedSection === 'addons' ? 'promotions' : 'addons')}
             className="w-full flex items-center justify-between bg-[#111111] border border-[#2a2a2a] p-4 rounded-lg hover:bg-[#161616] transition"
           >
-            <h2 className="text-xl font-bold">Special Services & Shop Items</h2>
+            <h2 className="text-xl font-bold">Add-ons & Shop Items</h2>
             <ChevronDown
               className={`w-5 h-5 transition-transform ${
                 expandedSection === 'addons' ? 'rotate-180' : ''
@@ -395,7 +395,7 @@ export default function AdminPricingPage() {
           {expandedSection === 'addons' && (
             <div className="mt-4 space-y-4">
               <div>
-                <h3 className="font-bold mb-3 text-white/70">Special Services</h3>
+                <h3 className="font-bold mb-3 text-white/70">Add-ons</h3>
                 <div className="space-y-3">
                   <p className="text-white/50 text-sm">
                     Prices by vehicle size. Changes save when you click out of a box.
@@ -558,7 +558,7 @@ export default function AdminPricingPage() {
                       >
                         <option value="site-wide">Site-wide</option>
                         <option value="service">Service</option>
-                        <option value="addon">Special service</option>
+                        <option value="addon">Add-on</option>
                         <option value="shop">Shop Item</option>
                       </select>
                     </div>
@@ -569,7 +569,7 @@ export default function AdminPricingPage() {
                           {promoForm.target === 'service'
                             ? 'Service'
                             : promoForm.target === 'addon'
-                            ? 'Special service'
+                            ? 'Add-on'
                             : 'Shop Item'}
                         </label>
                         <select

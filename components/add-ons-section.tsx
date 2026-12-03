@@ -95,7 +95,7 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
         >
           <span className="text-[#D4A843] text-sm font-bold tracking-[0.2em] uppercase">Extras</span>
           <h2 className="text-4xl md:text-5xl font-black text-white mt-4 mb-4">
-            Special <span className="text-[#ED0407]">Services</span>
+            Add-On <span className="text-[#ED0407]">Services</span>
           </h2>
           <p className="text-white/50 max-w-2xl mx-auto">
             Take your detail further. Add any of these to your service when you book.
@@ -103,7 +103,7 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
         </motion.div>
 
         {loading ? (
-          <div className="text-center text-white/50">Loading special services...</div>
+          <div className="text-center text-white/50">Loading add-ons...</div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
             {addOns.map((addon, index) => (
