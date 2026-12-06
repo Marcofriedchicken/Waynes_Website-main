@@ -1,4 +1,8 @@
+// Reviews saved here always show in "What Our Clients Say", next to the live ones that
+// come from Google automatically (Google only hands out 5 at a time, so save the
+// long or special ones you always want on the site here).
 // Add another review by copying an existing entry and updating the fields.
+// photos (optional): image links, e.g. files you put in /public/reviews → "/reviews/car.jpg".
 
 export type Review = {
   author_name: string
@@ -6,6 +10,7 @@ export type Review = {
   text: string
   date: string
   source: string
+  photos?: string[]
 }
 
 export const reviews: Review[] = [

@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion"
 import { businessInfo } from "@/lib/site-info"
+import { useReviews } from "@/lib/use-reviews"
 
 // Only facts customers can verify. Keep these true when things change.
 const stats: { value: string; label: string; href?: string }[] = [
@@ -12,6 +13,11 @@ const stats: { value: string; label: string; href?: string }[] = [
 ]
 
 export function StatsBar() {
+  const reviews = useReviews()
+  // The Google rating updates itself once the live rating has loaded.
+  const shown = stats.map((stat) =>
+    stat.label === "Google Rating" && reviews?.rating != null ? { ...stat, value: `${reviews.rating.toFixed(1)}★` } : stat,
+  )
   return (
     <section className="relative py-16 bg-gradient-to-r from-[#ED0407] to-[#ED0407]/90">
       {/* Subtle grid pattern */}
@@ -22,7 +28,7 @@ export function StatsBar() {
       }} />
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
-          {stats.map((stat, index) => {
+          {shown.map((stat, index) => {
             const content = (
               <>
                 <div className="text-3xl sm:text-4xl md:text-5xl font-black text-white mb-2 whitespace-nowrap">
