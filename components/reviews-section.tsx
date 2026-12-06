@@ -3,10 +3,8 @@
 import { useState } from "react"
 import { motion } from "framer-motion"
 import { Quote, Star } from "lucide-react"
-import { reviews as savedReviews } from "@/lib/reviews-data"
+import { reviews, type Review } from "@/lib/reviews-data"
 import { businessInfo } from "@/lib/site-info"
-import { fromSaved, type DisplayReview } from "@/lib/google-reviews"
-import { useReviews } from "@/lib/use-reviews"
 import { ScrollCarousel } from "@/components/scroll-carousel"
 
 function getInitials(name: string) {
@@ -18,21 +16,29 @@ function getInitials(name: string) {
     .toUpperCase()
 }
 
-const initialReviews = savedReviews.map(fromSaved).sort((a, b) => b.time - a.time)
 const LONG_REVIEW = 320
 
-function ReviewCard({ review }: { review: DisplayReview }) {
+function ReviewCard({ review }: { review: Review }) {
   const [expanded, setExpanded] = useState(false)
+  const [avatarFailed, setAvatarFailed] = useState(false)
   const isLong = review.text.length > LONG_REVIEW
 
-  const avatar = review.avatar ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={review.avatar} alt="" className="w-10 h-10 rounded-full object-cover" referrerPolicy="no-referrer" />
-  ) : (
-    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#ED0407] to-[#D4A843] flex items-center justify-center text-white font-bold text-sm">
-      {getInitials(review.author)}
-    </div>
-  )
+  const avatar =
+    review.avatar && !avatarFailed ? (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={review.avatar}
+        alt=""
+        className="w-10 h-10 rounded-full object-cover"
+        referrerPolicy="no-referrer"
+        loading="lazy"
+        onError={() => setAvatarFailed(true)}
+      />
+    ) : (
+      <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#ED0407] to-[#D4A843] flex items-center justify-center text-white font-bold text-sm">
+        {getInitials(review.author_name)}
+      </div>
+    )
 
   return (
     <div className="snap-start shrink-0 w-[85%] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] relative flex flex-col bg-gradient-to-br from-[#111111] to-[#0A0A0A] rounded-2xl p-6 border border-[#2A2A2A] hover:border-[#D4A843]/30 transition-all duration-300">
@@ -60,32 +66,15 @@ function ReviewCard({ review }: { review: DisplayReview }) {
         </button>
       )}
 
-      {review.photos.length > 0 && (
-        <div className="mt-4 grid grid-cols-4 gap-2">
-          {review.photos.map((photo, i) => (
-            <a key={photo} href={photo} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-[#2A2A2A]">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={photo}
-                alt={`Photo ${i + 1} from ${review.author}`}
-                className="w-full h-full object-cover hover:scale-105 transition-transform"
-                loading="lazy"
-                referrerPolicy="no-referrer"
-              />
-            </a>
-          ))}
-        </div>
-      )}
-
       <div className="flex items-center gap-3 mt-auto pt-6">
         {avatar}
         <div>
-          {review.authorUrl ? (
-            <a href={review.authorUrl} target="_blank" rel="noopener noreferrer" className="text-white font-semibold hover:text-[#D4A843]">
-              {review.author}
+          {review.profileUrl ? (
+            <a href={review.profileUrl} target="_blank" rel="noopener noreferrer" className="text-white font-semibold hover:text-[#D4A843]">
+              {review.author_name}
             </a>
           ) : (
-            <div className="text-white font-semibold">{review.author}</div>
+            <div className="text-white font-semibold">{review.author_name}</div>
           )}
           <div className="text-white/50 text-sm">{review.source}</div>
         </div>
@@ -95,9 +84,8 @@ function ReviewCard({ review }: { review: DisplayReview }) {
 }
 
 export function ReviewsSection() {
-  const data = useReviews()
-  const visibleReviews = data?.reviews.length ? data.reviews : initialReviews
-  const reviewsUrl = data?.reviewsUrl ?? businessInfo.googleReviewsUrl
+  const visibleReviews = reviews
+  const reviewsUrl = businessInfo.googleReviewsUrl
 
   const content = !visibleReviews.length ? (
     <motion.div
@@ -122,7 +110,7 @@ export function ReviewsSection() {
     >
       <ScrollCarousel label="Customer reviews">
         {visibleReviews.map((review) => (
-          <ReviewCard key={`${review.author}-${review.time}`} review={review} />
+          <ReviewCard key={review.author_name} review={review} />
         ))}
       </ScrollCarousel>
     </motion.div>
@@ -148,14 +136,6 @@ export function ReviewsSection() {
             Don&apos;t just take our word for it. Here&apos;s what our satisfied customers have to say.
           </p>
         </motion.div>
-
-        {data?.rating != null && (
-          <div className="-mt-8 mb-10 flex items-center justify-center gap-2 text-white/80">
-            <Star className="w-5 h-5 fill-[#D4A843] text-[#D4A843]" />
-            <span className="font-bold text-white">{data.rating.toFixed(1)}</span>
-            {data.count != null && <span>from {data.count} Google review{data.count === 1 ? "" : "s"}</span>}
-          </div>
-        )}
 
         {content}
 

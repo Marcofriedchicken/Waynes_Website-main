@@ -1,7 +1,4 @@
 // "Our Work" videos shown on the homepage.
-// Instagram videos now load automatically from the Instagram account (see lib/instagram.ts);
-// the Instagram entries below only show if that connection isn't set up or is down.
-// TikTok videos are only the ones listed here.
 // To add one: copy an entry, set platform to "instagram" or "tiktok",
 // and paste the ID from the link:
 //   instagram.com/reel/<ID>/            -> id: "<ID>"
