@@ -4,7 +4,7 @@ import { type MouseEvent } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { X, Phone, MessageCircle, Inbox, Gift } from "lucide-react"
 import { useContactModal } from "@/hooks/use-contact-modal"
-import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
+import { openBookingModal } from "@/lib/booking-events"
 import { businessInfo } from "@/lib/site-info"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
 
@@ -20,7 +20,7 @@ const contactOptions = [
   {
     id: "paint-check",
     title: "Book December promo",
-    subtitle: "50% off packs + free paint check · until Dec 31",
+    subtitle: "50% off Bronze, Silver & Gold · until Dec 31",
     icon: Gift,
     bgColor: "bg-[#ED0407]/20",
     iconColor: "text-[#ED0407]",
@@ -81,7 +81,7 @@ export function ContactModal() {
     if (option.id === "paint-check") {
       event.preventDefault()
       closeModal()
-      openBookingModal(PROMO_ADDON_ID)
+      openBookingModal()
       return
     }
 

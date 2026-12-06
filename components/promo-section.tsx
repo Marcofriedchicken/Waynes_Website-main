@@ -1,9 +1,9 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Gift, Search, Percent } from "lucide-react"
+import { Gift, CalendarClock, Percent } from "lucide-react"
 import { decemberPromo, usePromoActive } from "@/lib/promo"
-import { openBookingModal, PROMO_ADDON_ID } from "@/lib/booking-events"
+import { openBookingModal } from "@/lib/booking-events"
 
 export function PromoSection() {
   const active = usePromoActive()
@@ -27,30 +27,30 @@ export function PromoSection() {
             </span>
 
             <h2 className="mt-5 text-3xl md:text-5xl font-black text-white">
-              Get a <span className="text-[#ED0407]">FREE</span> paint check
+              <span className="text-[#ED0407]">50% OFF</span> Bronze, Silver &amp; Gold
             </h2>
             <p className="mt-4 text-white/70 max-w-2xl">
-              Visit our shop in San Miguel, Pasig for a free 10-minute paint check. We&apos;ll look at your paint
-              under a swirl light and show you exactly what it needs. No obligation.
+              A full interior and exterior detail at our San Miguel, Pasig shop, at half the usual price. Every pack
+              includes asphalt removal, Back to Zero sanitation, trim restoration and a precision wax &amp; buff.
             </p>
 
             <div className="mt-8 grid gap-4 sm:grid-cols-2">
-              <div className="flex gap-4 rounded-2xl border border-[#2A2A2A] bg-[#0A0A0A]/60 p-5">
-                <div className="w-11 h-11 shrink-0 rounded-xl bg-[#D4A843]/15 flex items-center justify-center">
-                  <Search className="w-5 h-5 text-[#D4A843]" />
-                </div>
-                <div>
-                  <p className="text-white font-bold">Free 10-minute paint check</p>
-                  <p className="text-white/60 text-sm">All of December, no obligation</p>
-                </div>
-              </div>
               <div className="flex gap-4 rounded-2xl border border-[#2A2A2A] bg-[#0A0A0A]/60 p-5">
                 <div className="w-11 h-11 shrink-0 rounded-xl bg-[#ED0407]/15 flex items-center justify-center">
                   <Percent className="w-5 h-5 text-[#ED0407]" />
                 </div>
                 <div>
-                  <p className="text-white font-bold">50% off Bronze, Silver &amp; Gold packs</p>
-                  <p className="text-white/60 text-sm">Until December 31</p>
+                  <p className="text-white font-bold">Half price on every Bronze, Silver &amp; Gold pack</p>
+                  <p className="text-white/60 text-sm">Silver adds water spot removal, Gold adds an engine bay wash</p>
+                </div>
+              </div>
+              <div className="flex gap-4 rounded-2xl border border-[#2A2A2A] bg-[#0A0A0A]/60 p-5">
+                <div className="w-11 h-11 shrink-0 rounded-xl bg-[#D4A843]/15 flex items-center justify-center">
+                  <CalendarClock className="w-5 h-5 text-[#D4A843]" />
+                </div>
+                <div>
+                  <p className="text-white font-bold">Ends December 31</p>
+                  <p className="text-white/60 text-sm">Book online in about a minute</p>
                 </div>
               </div>
             </div>
@@ -58,7 +58,7 @@ export function PromoSection() {
             <div className="mt-8 flex flex-col sm:flex-row sm:items-center gap-4">
               <button
                 type="button"
-                onClick={() => openBookingModal(PROMO_ADDON_ID)}
+                onClick={() => openBookingModal()}
                 className="inline-flex justify-center px-8 py-4 rounded-xl bg-[#ED0407] text-white font-bold hover:bg-[#ED0407]/90 transition-colors shadow-lg shadow-[#ED0407]/20"
               >
                 Book your December slot
