@@ -70,10 +70,18 @@ export function OurWorkSection() {
 
         <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
           <a
-            href={businessInfo.instagramUrl}
+            href={businessInfo.tiktokUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="px-6 py-3 rounded-xl bg-[#ED0407] text-white font-bold hover:bg-[#ED0407]/90 transition-colors"
+          >
+            More on TikTok
+          </a>
+          <a
+            href={businessInfo.instagramUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-6 py-3 rounded-xl border border-[#2A2A2A] text-white/80 font-bold hover:border-[#D4A843]/60 hover:text-white transition-colors"
           >
             Follow on Instagram
           </a>
