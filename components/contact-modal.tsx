@@ -20,7 +20,7 @@ const contactOptions = [
   {
     id: "paint-check",
     title: "Book December promo",
-    subtitle: `50% off packs + free paint check · ${decemberPromo.slots} slots`,
+    subtitle: "50% off packs + free paint check · until Dec 31",
     icon: Gift,
     bgColor: "bg-[#ED0407]/20",
     iconColor: "text-[#ED0407]",

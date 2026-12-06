@@ -35,7 +35,6 @@ export function PromoBanner() {
       >
         <span aria-hidden="true">🎁 </span>
         December only: <strong>FREE paint check</strong> + <strong>50% off</strong> Bronze, Silver &amp; Gold packs.{" "}
-        <span className="hidden sm:inline">Only {decemberPromo.slots} slots — </span>
         <span className="underline underline-offset-2 whitespace-nowrap">Book yours →</span>
       </button>
       <button

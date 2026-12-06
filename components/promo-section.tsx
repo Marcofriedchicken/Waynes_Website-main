@@ -41,7 +41,7 @@ export function PromoSection() {
                 </div>
                 <div>
                   <p className="text-white font-bold">Free 10-minute paint check</p>
-                  <p className="text-white/60 text-sm">Only {decemberPromo.slots} slots this December</p>
+                  <p className="text-white/60 text-sm">All of December, no obligation</p>
                 </div>
               </div>
               <div className="flex gap-4 rounded-2xl border border-[#2A2A2A] bg-[#0A0A0A]/60 p-5">
