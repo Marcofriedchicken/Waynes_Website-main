@@ -14,7 +14,7 @@ export const DEPOSIT_PERCENT = 30
 //   "on":   everyone booking the services below pays the down payment.
 //   "off":  nobody does.
 export type DepositMode = "off" | "test" | "on"
-export const DEPOSIT_MODE = "test" as DepositMode
+export const DEPOSIT_MODE = "on" as DepositMode
 export const TEST_EMAIL_TAG = "+deposittest"
 
 /** Whether the down payment flow applies to a booking made with this email. */
