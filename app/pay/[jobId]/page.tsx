@@ -37,7 +37,7 @@ function PayContent() {
             <p className="text-xs tracking-[0.2em] text-gray-300">GET IT DONE</p>
           </a>
         </div>
-        <div className="rounded-2xl bg-white p-6 shadow-2xl">
+        <div className="rounded-2xl bg-white p-6 shadow-2xl text-gray-900">
           {error ? (
             <div className="space-y-3 text-center">
               <h1 className="text-xl font-bold text-gray-900">Something&apos;s not right</h1>
