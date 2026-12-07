@@ -9,6 +9,8 @@ import { getLeadSource } from "@/lib/lead-source"
 import { PROMO_ADDON_ID } from "@/lib/booking-events"
 import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import { VEHICLE_TYPES, VEHICLE_SIZE_LABELS } from "@/lib/services.config"
+import { addonNeedsDeposit, bookingNeedsDeposit, depositAmount, DEPOSIT_PERCENT, serviceNeedsDeposit } from "@/lib/deposit"
+import { DepositPayment, type DepositInfo } from "./deposit-payment"
 
 // How many days ahead customers can book
 const BOOKING_WINDOW_DAYS = 60
@@ -144,6 +146,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const [submitError, setSubmitError] = useState("")
   const [scheduleLabel, setScheduleLabel] = useState<string | null>(null)
   const [submitNotice, setSubmitNotice] = useState("")
+  // Set when the booking needs a down payment (step 4 then shows the payment screen)
+  const [depositInfo, setDepositInfo] = useState<DepositInfo | null>(null)
   const dateStripRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
 
@@ -249,6 +253,13 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const bookingTitle = isAddOnOnly ? bookedAddOns.map((a) => a.name).join(" + ") : servicesTitle
 
   const servicesPrice = selectedServicesData.reduce((sum, s) => sum + (priceFor(s) || 0), 0)
+
+  // Promo packs, paint correction, ceramic, Interior Detail and Car Ceramic Booster
+  // need a 30% down payment before the slot is confirmed (lib/deposit.ts)
+  const needsDeposit = bookingNeedsDeposit(
+    selectedServicesData.map((s) => s.title),
+    activeAddOns.filter((a) => a.kind === "addon").map((a) => a.name),
+  )
 
   const serviceUnavailable =
     pricingLoaded &&
@@ -384,7 +395,18 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
       const result = await response.json().catch(() => null)
       if (!response.ok) throw new Error(result?.error || "Couldn't book this time. Please pick another.")
       setScheduleLabel(`${formatDateLong(selectedDate)} at ${formatTime12(selectedSlot.time)}`)
-      if (result?.emailSent === false) {
+      if (result?.depositRequired && result.jobId && result.token) {
+        setDepositInfo({
+          jobId: result.jobId,
+          token: result.token,
+          jobNumber: result.jobNumber,
+          totalAmount: result.totalAmount,
+          depositAmount: result.depositAmount,
+          holdExpiresIso: result.holdExpiresIso,
+          serviceTitle: bookingTitle,
+          scheduleLabel: `${formatDateLong(selectedDate)} at ${formatTime12(selectedSlot.time)}`,
+        })
+      } else if (result?.emailSent === false) {
         setSubmitNotice("You're booked. Your confirmation email may take a little longer to arrive.")
       }
       setStep(4)
@@ -416,6 +438,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     setIsSubmitting(false)
     setScheduleLabel(null)
     setSubmitNotice("")
+    setDepositInfo(null)
     onClose()
   }
 
@@ -557,7 +580,9 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
             {/* Header */}
             <div className="sticky top-0 bg-white p-6 pb-4 border-b border-gray-100 z-10">
               <div className="flex items-center justify-between mb-2">
-                <h2 className="text-xl font-black text-gray-900">{stepTitles[step].title}</h2>
+                <h2 className="text-xl font-black text-gray-900">
+                  {step === 4 && depositInfo ? "DOWN PAYMENT" : stepTitles[step].title}
+                </h2>
                 <button
                   onClick={handleClose}
                   aria-label="Close"
@@ -775,7 +800,14 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                                 <img src={service.image} alt={service.title} className="w-full h-full object-cover" />
                               </div>
                               <div>
-                                <div className="font-semibold text-gray-900">{service.title}</div>
+                                <div className="font-semibold text-gray-900">
+                                  {service.title}
+                                  {serviceNeedsDeposit(service.title) && (
+                                    <span className="ml-2 align-middle rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
+                                      {DEPOSIT_PERCENT}% down
+                                    </span>
+                                  )}
+                                </div>
                                 <div className="flex items-baseline gap-2 text-sm text-gray-500">
                                   {(() => {
                                     const tierKey = vehicleType || "Compact/Hatch"
@@ -830,6 +862,11 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                                 >
                                   {on ? <Check className="w-3.5 h-3.5 text-[#D4A843]" /> : <span className="text-gray-400">+</span>}
                                   {a.name}
+                                  {addonNeedsDeposit(a.name) && (
+                                    <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
+                                      {DEPOSIT_PERCENT}% down
+                                    </span>
+                                  )}
                                   <span className="text-[#D4A843]">
                                     {!vehicleType && addOnVariesBySize(a) ? "from " : ""}
                                     {addOnPriceFor(a) === 0 ? "FREE" : `₱${addOnPriceFor(a).toLocaleString()}`}
@@ -899,6 +936,12 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                           <span>Estimated total ({vehicleType})</span>
                           <span className="text-[#D4A843]">{formatCurrency(calculateTotal())}</span>
                         </div>
+                        {needsDeposit && (
+                          <div className="flex justify-between gap-3 text-amber-800">
+                            <span>{DEPOSIT_PERCENT}% down payment to book</span>
+                            <span className="font-bold">{formatCurrency(depositAmount(calculateTotal()))}</span>
+                          </div>
+                        )}
                       </div>
                     )}
 
@@ -1074,14 +1117,27 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                             This job runs past closing, so your car will be ready for pickup the next day.
                           </p>
                         )}
+                        {needsDeposit && selectedSlot && (
+                          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                            This service needs a <strong>{DEPOSIT_PERCENT}% down payment ({formatCurrency(depositAmount(calculateTotal()))})</strong> by
+                            GCash or bank transfer to lock your slot. You&apos;ll see the QR code on the next screen.
+                          </p>
+                        )}
                         {submitError && <p className="mt-3 text-sm text-red-600">{submitError}</p>}
                       </div>
                     )}
                   </motion.div>
                 )}
 
+                {/* Down payment */}
+                {step === 4 && depositInfo && (
+                  <motion.div key="step4-deposit" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
+                    <DepositPayment info={depositInfo} />
+                  </motion.div>
+                )}
+
                 {/* Done */}
-                {step === 4 && (
+                {step === 4 && !depositInfo && (
                   <motion.div key="step4" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6 text-center">
                     <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto">
                       <Check className="w-10 h-10 text-green-600" />
@@ -1154,7 +1210,13 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                     whileHover={selectedSlot && !isSubmitting ? { scale: 1.02 } : {}}
                     whileTap={selectedSlot && !isSubmitting ? { scale: 0.98 } : {}}
                   >
-                    {isSubmitting ? "BOOKING..." : selectedSlot ? `BOOK ${formatTime12(selectedSlot.time)} →` : "PICK A TIME"}
+                    {isSubmitting
+                      ? "BOOKING..."
+                      : selectedSlot
+                        ? needsDeposit
+                          ? `HOLD ${formatTime12(selectedSlot.time)} & PAY →`
+                          : `BOOK ${formatTime12(selectedSlot.time)} →`
+                        : "PICK A TIME"}
                   </motion.button>
                 </div>
               ) : (
@@ -1164,7 +1226,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                   whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                 >
-                  DONE
+                  {depositInfo ? "CLOSE" : "DONE"}
                 </motion.button>
               )}
             </div>

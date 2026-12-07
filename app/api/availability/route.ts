@@ -11,6 +11,7 @@ import {
   isCeramicService,
   isPaintCorrection,
 } from "@/lib/services.config"
+import { isExpiredHold, releaseExpiredHolds } from "@/lib/booking-hold"
 
 const GOOGLE_ENV_KEYS = [
   "GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL",
@@ -195,6 +196,20 @@ export async function GET(request: Request) {
         // fallback: show default slots like before
         const defaultSlots = generateDaySlots()
         return NextResponse.json({ date, slots: defaultSlots, fallback: true, message: "No calendar available." })
+      }
+    }
+
+    // Slots held for a down payment that was never sent (30 minutes passed):
+    // free them on the calendar and in Airtable, and don't count them below.
+    if (hasGoogleConfig) {
+      const held = [...dayEvents, ...prevDayEvents]
+      if (held.some((ev) => isExpiredHold(ev))) {
+        await releaseExpiredHolds(held)
+        for (const list of [dayEvents, prevDayEvents]) {
+          const kept = list.filter((ev) => !isExpiredHold(ev))
+          list.length = 0
+          list.push(...kept)
+        }
       }
     }
 

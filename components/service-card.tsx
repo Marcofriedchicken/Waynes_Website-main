@@ -4,6 +4,7 @@ import React, { useState } from "react"
 import { motion } from "framer-motion"
 import Image from "next/image"
 import { PromoRibbon } from "./promo-ribbon"
+import { serviceNeedsDeposit, DEPOSIT_PERCENT } from "@/lib/deposit"
 
 interface ServiceCardProps {
   id?: string
@@ -270,6 +271,11 @@ export function ServiceCard({
         >
           BOOK NOW
         </motion.button>
+        {serviceNeedsDeposit(title) && (
+          <p className="mt-2 text-center text-[11px] font-semibold uppercase tracking-wider text-white/50">
+            {DEPOSIT_PERCENT}% down payment to book
+          </p>
+        )}
       </div>
     </motion.div>
   )
