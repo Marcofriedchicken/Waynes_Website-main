@@ -14,7 +14,7 @@ import {
   formatAppointmentTime,
   getSheetId,
 } from "@/lib/google-sheets"
-import { bookingNeedsDeposit, depositAmount, HOLD_MINUTES } from "@/lib/deposit"
+import { bookingNeedsDeposit, depositAmount, depositsApplyTo, HOLD_MINUTES } from "@/lib/deposit"
 import { PENDING_PREFIX, holdProperties, isExpiredHold, patchCalendarEvent, paymentToken, deleteCalendarEvent } from "@/lib/booking-hold"
 import { sendMail, ownerEmails as getOwnerEmails } from "@/lib/mailer"
 import {
@@ -22,8 +22,10 @@ import {
   ownerPendingEmail,
   manilaShortLabel,
   paymentLink,
+  reviewLink,
   type StoredBooking,
 } from "@/lib/booking-emails"
+import { reviewToken } from "@/lib/booking-actions"
 import { getAirtableJob, airtableConfigured } from "@/lib/airtable"
 
 const defaultLogoUrl = "https://res.cloudinary.com/dbawywjzi/image/upload/f_auto,q_auto/w-logo_rsditi"
@@ -329,7 +331,10 @@ export async function POST(request: Request) {
     // Car Ceramic Booster need a 30% down payment before they're confirmed (lib/deposit.ts).
     // Calendly bookings can't hold a slot here, so they keep the old instant flow.
     const depositRequired =
-      !isCalendlyBooking && airtableConfigured() && bookingNeedsDeposit(serviceTitles, addonNames)
+      !isCalendlyBooking &&
+      airtableConfigured() &&
+      depositsApplyTo(payload.customerEmail) &&
+      bookingNeedsDeposit(serviceTitles, addonNames)
     const depositDue = depositRequired ? depositAmount(finalTotalAmount) : 0
     const holdExpiresIso = new Date(Date.now() + HOLD_MINUTES * 60 * 1000).toISOString()
     const {
@@ -636,7 +641,7 @@ export async function POST(request: Request) {
       const jobNumber = (job?.fields["Job #"] as number | undefined) ?? null
 
       const customerMail = depositRequestEmail(stored, link, holdLabel)
-      const ownerMail = ownerPendingEmail(stored, jobNumber, holdLabel)
+      const ownerMail = ownerPendingEmail(stored, jobNumber, holdLabel, reviewLink(jobId, reviewToken(jobId)))
       const [customerSent] = await Promise.all([
         sendMail({ to: payload.customerEmail, ...customerMail }),
         sendMail({ to: getOwnerEmails(), replyTo: payload.customerEmail, ...ownerMail }),

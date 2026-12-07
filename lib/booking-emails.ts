@@ -41,6 +41,8 @@ export function escapeHtml(v: unknown) {
 }
 
 export function siteUrl() {
+  // Test (preview) deployments link to themselves; the live site to its own address
+  if (process.env.VERCEL_ENV === "preview" && process.env.VERCEL_URL) return `https://${process.env.VERCEL_URL}`
   const url = process.env.NEXT_PUBLIC_SITE_URL || process.env.SITE_URL || "https://waynesdetailing.vercel.app"
   return url.replace(/\/$/, "")
 }
@@ -48,6 +50,14 @@ export function siteUrl() {
 export function paymentLink(jobId: string, token: string) {
   return `${siteUrl()}/pay/${jobId}?t=${token}`
 }
+
+/** Owners' "Review payment" page (confirm or cancel with one tap). */
+export function reviewLink(jobId: string, key: string) {
+  return `${siteUrl()}/review/${jobId}?k=${key}`
+}
+
+const goldButton = (href: string, label: string) =>
+  `<div style="text-align:center; margin:18px 0;"><a href="${href}" style="display:inline-block; background:#D4A843; color:#111111; font-weight:800; text-decoration:none; padding:14px 28px; border-radius:999px; letter-spacing:0.04em;">${label}</a></div>`
 
 export function vehicleLine(b: StoredBooking) {
   return [b.vehicle.make, b.vehicle.model, b.vehicle.year].filter(Boolean).join(" ") + (b.vehicle.type ? ` (${b.vehicle.type})` : "")
@@ -160,13 +170,19 @@ export function depositRequestEmail(b: StoredBooking, link: string, holdExpiresL
 }
 
 /** To the owners right after a down payment booking comes in. */
-export function ownerPendingEmail(b: StoredBooking, jobNumber: string | number | null, holdExpiresLabel: string) {
+export function ownerPendingEmail(
+  b: StoredBooking,
+  jobNumber: string | number | null,
+  holdExpiresLabel: string,
+  review?: string,
+) {
   const html = shell(
     "New booking · down payment pending",
     escapeHtml(b.serviceTitle),
     `${escapeHtml(b.customerName)} · ${escapeHtml(b.customerPhone)} · ${escapeHtml(b.customerEmail)}`,
     `${summaryBox(b, `${row("Down payment due", peso(b.depositAmount))}${jobNumber ? row("Job #", String(jobNumber)) : ""}`)}
-     <p style="margin:12px 0 0; color:#D1D5DB; font-size:13px;">The slot is held until ${escapeHtml(holdExpiresLabel)}. You'll get a "Deposit to check" email when the customer sends their payment reference. Nothing to do yet.</p>`,
+     <p style="margin:12px 0 0; color:#D1D5DB; font-size:13px;">The slot is held until ${escapeHtml(holdExpiresLabel)}. You'll get a "Deposit to check" email when the customer sends their payment reference. Nothing to do yet.</p>
+     ${review ? `<p style="margin:8px 0 0; font-size:13px;"><a href="${review}" style="color:#D4A843;">Open this booking</a> (to confirm a payment that came in another way, or cancel)</p>` : ""}`,
   )
   const text = `New booking, down payment pending.\n\n${b.customerName} · ${b.customerPhone} · ${b.customerEmail}\n\n${summaryText(b)}\nDown payment due: ${peso(b.depositAmount)}\n\nSlot held until ${holdExpiresLabel}.`
   return {
@@ -179,7 +195,14 @@ export function ownerPendingEmail(b: StoredBooking, jobNumber: string | number |
 /** To the owners when the customer has sent a payment reference. */
 export function ownerDepositToCheckEmail(
   b: StoredBooking,
-  info: { jobNumber?: string | number | null; method: string; reference: string; payerName: string; hasScreenshot: boolean },
+  info: {
+    jobNumber?: string | number | null
+    method: string
+    reference: string
+    payerName: string
+    hasScreenshot: boolean
+    review: string
+  },
 ) {
   const html = shell(
     "Deposit to check",
@@ -191,16 +214,17 @@ export function ownerDepositToCheckEmail(
         ${row("Payer name", escapeHtml(info.payerName))}
         ${row("Method", escapeHtml(info.method))}
         ${row("Amount expected", peso(b.depositAmount))}
-        ${row("Screenshot", info.hasScreenshot ? "Attached on the Airtable job" : "None")}
+        ${row("Screenshot", info.hasScreenshot ? "Attached (see the review page)" : "None")}
       </div>
-      <p style="margin:14px 0; color:#D1D5DB; font-size:13px;">
-        1. Find this reference in your ${escapeHtml(info.method)} app (don't go by the screenshot alone).<br/>
-        2. In Airtable → Jobs → <strong>Deposits to check</strong>, fill in <strong>Deposit paid</strong> and set Status to <strong>Booked</strong>.<br/>
-        The customer gets their confirmation email automatically. We promised them a reply within 1 hour (7AM–7PM).
+      <p style="margin:14px 0 0; color:#D1D5DB; font-size:13px;">
+        1. Find this reference and amount in your ${escapeHtml(info.method)} app (don't go by a screenshot alone).<br/>
+        2. Tap the button below, then <strong>"Payment found – confirm booking"</strong>. The customer gets their confirmation email automatically.<br/>
+        We promised them a reply within 1 hour (7AM–7PM).
       </p>
+      ${goldButton(info.review, "REVIEW PAYMENT →")}
       ${summaryBox(b)}`,
   )
-  const text = `Deposit to check: ${peso(b.depositAmount)} via ${info.method}\nReference: ${info.reference}\nPayer name: ${info.payerName}\nJob #${info.jobNumber ?? "?"} · ${b.customerName} · ${b.slotLabel}\n\nCheck it in your ${info.method} app, then in Airtable fill in Deposit paid and set Status to Booked.`
+  const text = `Deposit to check: ${peso(b.depositAmount)} via ${info.method}\nReference: ${info.reference}\nPayer name: ${info.payerName}\nJob #${info.jobNumber ?? "?"} · ${b.customerName} · ${b.slotLabel}\n\nCheck it in your ${info.method} app, then confirm or cancel here: ${info.review}`
   return { subject: `Deposit to check: ${peso(b.depositAmount)} · ${info.reference} · ${b.customerName}`, html, text }
 }
 

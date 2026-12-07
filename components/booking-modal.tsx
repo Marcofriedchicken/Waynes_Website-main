@@ -9,7 +9,7 @@ import { getLeadSource } from "@/lib/lead-source"
 import { PROMO_ADDON_ID } from "@/lib/booking-events"
 import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import { VEHICLE_TYPES, VEHICLE_SIZE_LABELS } from "@/lib/services.config"
-import { addonNeedsDeposit, bookingNeedsDeposit, depositAmount, DEPOSIT_PERCENT, serviceNeedsDeposit } from "@/lib/deposit"
+import { addonNeedsDeposit, bookingNeedsDeposit, depositAmount, depositsApplyTo, DEPOSIT_PERCENT, serviceNeedsDeposit } from "@/lib/deposit"
 import { DepositPayment, type DepositInfo } from "./deposit-payment"
 
 // How many days ahead customers can book
@@ -256,7 +256,8 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
 
   // Promo packs, paint correction, ceramic, Interior Detail and Car Ceramic Booster
   // need a 30% down payment before the slot is confirmed (lib/deposit.ts)
-  const needsDeposit = bookingNeedsDeposit(
+  const depositsOn = depositsApplyTo(email)
+  const needsDeposit = depositsOn && bookingNeedsDeposit(
     selectedServicesData.map((s) => s.title),
     activeAddOns.filter((a) => a.kind === "addon").map((a) => a.name),
   )
@@ -802,7 +803,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                               <div>
                                 <div className="font-semibold text-gray-900">
                                   {service.title}
-                                  {serviceNeedsDeposit(service.title) && (
+                                  {depositsOn && serviceNeedsDeposit(service.title) && (
                                     <span className="ml-2 align-middle rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">
                                       {DEPOSIT_PERCENT}% down
                                     </span>
@@ -862,7 +863,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                                 >
                                   {on ? <Check className="w-3.5 h-3.5 text-[#D4A843]" /> : <span className="text-gray-400">+</span>}
                                   {a.name}
-                                  {addonNeedsDeposit(a.name) && (
+                                  {depositsOn && addonNeedsDeposit(a.name) && (
                                     <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-800">
                                       {DEPOSIT_PERCENT}% down
                                     </span>

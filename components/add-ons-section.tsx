@@ -4,7 +4,7 @@ import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import { Plus, Clock } from "lucide-react"
 import { PromoRibbon } from "./promo-ribbon"
-import { addonNeedsDeposit, DEPOSIT_PERCENT } from "@/lib/deposit"
+import { addonNeedsDeposit, DEPOSIT_PERCENT, DEPOSIT_LABELS_PUBLIC } from "@/lib/deposit"
 
 // Short descriptions shown on each card. Names, prices and durations
 // come live from /api/pricing (the admin pricing page).
@@ -146,7 +146,7 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                         <Clock className="w-3.5 h-3.5" /> {formatDuration(addon.durationMinutes)}
                       </p>
                     )}
-                    {addonNeedsDeposit(addon.name) && (
+                    {DEPOSIT_LABELS_PUBLIC && addonNeedsDeposit(addon.name) && (
                       <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-white/50">
                         {DEPOSIT_PERCENT}% down payment to book
                       </p>

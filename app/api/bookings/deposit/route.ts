@@ -8,7 +8,8 @@
 import { NextResponse } from "next/server"
 import { getAirtableJob, updateAirtableJob, uploadAirtableJobAttachment } from "@/lib/airtable"
 import { isValidPaymentToken, patchCalendarEvent } from "@/lib/booking-hold"
-import { ownerDepositToCheckEmail, type StoredBooking } from "@/lib/booking-emails"
+import { ownerDepositToCheckEmail, reviewLink, type StoredBooking } from "@/lib/booking-emails"
+import { reviewToken } from "@/lib/booking-actions"
 import { PAYMENT_METHODS } from "@/lib/deposit"
 import { sendMail, ownerEmails } from "@/lib/mailer"
 
@@ -136,6 +137,7 @@ export async function POST(request: Request) {
         reference,
         payerName,
         hasScreenshot: screenshotSaved,
+        review: reviewLink(job.id, reviewToken(job.id)),
       })
       await sendMail({ to: ownerEmails(), replyTo: booking.customerEmail, ...mail })
     }

@@ -12,6 +12,7 @@ import {
   isPaintCorrection,
 } from "@/lib/services.config"
 import { isExpiredHold, releaseExpiredHolds } from "@/lib/booking-hold"
+import { syncManualStatusChanges } from "@/lib/booking-actions"
 
 const GOOGLE_ENV_KEYS = [
   "GOOGLE_SERVICE_ACCOUNT_CLIENT_EMAIL",
@@ -212,6 +213,10 @@ export async function GET(request: Request) {
         }
       }
     }
+
+    // Finish any down payment jobs staff confirmed/cancelled directly in Airtable
+    // (at most once a minute; never blocks the time list if it fails)
+    await syncManualStatusChanges().catch((err) => console.error("✗ Status sync failed:", err))
 
     events = [...dayEvents]
     if (poolId === "B") {

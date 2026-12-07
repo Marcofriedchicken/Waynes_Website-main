@@ -6,6 +6,27 @@
 
 export const DEPOSIT_PERCENT = 30
 
+// ---- On/off switch ---------------------------------------------------------
+//   "test": only bookings whose email contains "+deposittest" (e.g.
+//           waynesdetailing2026+deposittest@gmail.com) go through the down payment
+//           flow; every real customer books exactly as before, and the
+//           "30% down" labels stay hidden.
+//   "on":   everyone booking the services below pays the down payment.
+//   "off":  nobody does.
+export type DepositMode = "off" | "test" | "on"
+export const DEPOSIT_MODE = "test" as DepositMode
+export const TEST_EMAIL_TAG = "+deposittest"
+
+/** Whether the down payment flow applies to a booking made with this email. */
+export function depositsApplyTo(email: string | null | undefined) {
+  if (DEPOSIT_MODE === "on") return true
+  if (DEPOSIT_MODE === "test") return String(email || "").toLowerCase().includes(TEST_EMAIL_TAG)
+  return false
+}
+
+/** Show "30% down payment" labels on the public service cards. */
+export const DEPOSIT_LABELS_PUBLIC = DEPOSIT_MODE === "on"
+
 /** Main services that need a down payment (titles as used on the website). */
 export const DEPOSIT_SERVICES = [
   "Bronze Pack",

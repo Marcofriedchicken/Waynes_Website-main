@@ -368,6 +368,21 @@ export async function getAirtableJob(recordId: string): Promise<AirtableJob | nu
   return res.data as AirtableJob
 }
 
+/** Lists Jobs records matching an Airtable formula (up to `max`). */
+export async function listAirtableJobs(formula: string, max = 20): Promise<AirtableJob[]> {
+  const cfg = config()
+  if (!cfg) return []
+  const res = await request(
+    "GET",
+    `${encodeURIComponent(cfg.jobsTable)}?maxRecords=${max}&filterByFormula=${encodeURIComponent(formula)}`,
+  )
+  if (!res.ok) {
+    console.error(`✗ Airtable ${cfg.jobsTable} list failed:`, res.status, JSON.stringify(res.data))
+    return []
+  }
+  return ((res.data as { records?: AirtableJob[] }).records || []) as AirtableJob[]
+}
+
 /** Updates fields on one Jobs record. Returns true when Airtable accepted it. */
 export async function updateAirtableJob(recordId: string, fields: Record<string, unknown>) {
   const cfg = config()
