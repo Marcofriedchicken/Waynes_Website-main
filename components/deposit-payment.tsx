@@ -133,7 +133,7 @@ export function DepositPayment({ info, onSubmitted }: { info: DepositInfo; onSub
         <div>
           <h3 className="text-2xl font-bold text-gray-900 mb-2">Payment received. We&apos;re checking it.</h3>
           <p className="text-gray-600">
-            Your slot is held for you. {CONFIRMATION_PROMISE} You&apos;ll get a &quot;Booking Confirmed&quot; email as soon as
+            Your slot is held for you. {CONFIRMATION_PROMISE}{" "}You&apos;ll get a &quot;Booking Confirmed&quot; email as soon as
             it&apos;s checked.
           </p>
         </div>

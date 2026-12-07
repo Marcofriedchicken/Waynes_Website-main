@@ -148,6 +148,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   const [submitNotice, setSubmitNotice] = useState("")
   // Set when the booking needs a down payment (step 4 then shows the payment screen)
   const [depositInfo, setDepositInfo] = useState<DepositInfo | null>(null)
+  const [depositSent, setDepositSent] = useState(false)
   const dateStripRef = useRef<HTMLDivElement | null>(null)
   const contentRef = useRef<HTMLDivElement | null>(null)
 
@@ -440,6 +441,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
     setScheduleLabel(null)
     setSubmitNotice("")
     setDepositInfo(null)
+    setDepositSent(false)
     onClose()
   }
 
@@ -1133,7 +1135,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                 {/* Down payment */}
                 {step === 4 && depositInfo && (
                   <motion.div key="step4-deposit" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                    <DepositPayment info={depositInfo} />
+                    <DepositPayment info={depositInfo} onSubmitted={() => setDepositSent(true)} />
                   </motion.div>
                 )}
 
@@ -1220,6 +1222,14 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
                         : "PICK A TIME"}
                   </motion.button>
                 </div>
+              ) : depositInfo && !depositSent ? (
+                // Keep the focus on paying: a quiet close link instead of a big button
+                <button
+                  onClick={handleClose}
+                  className="w-full py-2 text-sm font-semibold text-gray-500 underline hover:text-gray-700"
+                >
+                  Close for now. I&apos;ll finish from the link in my email.
+                </button>
               ) : (
                 <motion.button
                   onClick={handleClose}

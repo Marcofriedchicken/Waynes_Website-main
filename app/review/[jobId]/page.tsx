@@ -77,7 +77,7 @@ function ReviewContent() {
     <main className="min-h-screen bg-[#0a0a0a] px-4 py-10">
       <div className="mx-auto max-w-lg">
         <p className="mb-6 text-center text-xl font-black tracking-[0.14em] text-[#ED0407]">WAYNE&apos;S DETAILING</p>
-        <div className="rounded-2xl bg-white p-6 shadow-2xl space-y-5">
+        <div className="rounded-2xl bg-white p-6 shadow-2xl space-y-5 text-gray-900">
           {!d && !error && <div className="h-64 animate-pulse rounded-xl bg-gray-100" />}
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {d && (
