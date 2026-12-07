@@ -74,7 +74,7 @@ function manilaDateTime(iso?: string | null) {
   return { date, time }
 }
 
-async function request(method: "GET" | "POST" | "PATCH", path: string, body?: unknown) {
+async function request(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown) {
   const cfg = config()!
   const res = await fetch(`${API}/${cfg.baseId}/${path}`, {
     method,
@@ -268,9 +268,17 @@ export async function addAirtableBooking(input: LeadInput & {
   appointmentStartIso?: string | null
   // Partner-code discount already taken off totalAmount
   discountAmount?: number
-}) {
+  // Down payment bookings start as "Awaiting deposit" and only become "Booked"
+  // once staff have checked the payment (see /api/bookings/status).
+  depositRequired?: boolean
+  holdExpiresIso?: string | null
+  calendarEventId?: string | null
+  // JSON copy of the booking, used later to send the confirmation + HubSpot deal
+  bookingData?: string
+}): Promise<string | null> {
   const cfg = config()
-  if (!cfg) return
+  if (!cfg) return null
+  const awaitingDeposit = Boolean(input.depositRequired)
 
   const paintCheckOnly = input.services.length === 0 && input.addons.length > 0 && input.addons.every((a) => a === PAINT_CHECK)
   const { date, time } = manilaDateTime(input.appointmentStartIso)
@@ -291,14 +299,21 @@ export async function addAirtableBooking(input: LeadInput & {
 
   try {
     const [leadId, customerId, partnerId] = await Promise.all([
-      saveLead(input, {
-        stage: paintCheckOnly ? "Paint check booked" : "Booked",
-        paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
-      }),
+      // A booking waiting for its down payment isn't "Booked" yet, so the Lead's
+      // Stage is only moved forward once the payment is confirmed.
+      saveLead(
+        input,
+        awaitingDeposit
+          ? undefined
+          : {
+              stage: paintCheckOnly ? "Paint check booked" : "Booked",
+              paintCheckDate: input.addons.includes(PAINT_CHECK) ? date || undefined : undefined,
+            },
+      ),
       saveCustomer(input),
       findPartnerByCode(input.referralCode || ""),
     ])
-    await writeRecord(
+    const created = await writeRecord(
         cfg.jobsTable,
         null,
         {
@@ -309,9 +324,14 @@ export async function addAirtableBooking(input: LeadInput & {
           ...(date ? { Date: date } : {}),
           ...(mainService ? { Service: mainService } : {}),
           Price: input.totalAmount,
-          Status: "Booked",
+          Status: awaitingDeposit ? "Awaiting deposit" : "Booked",
           Source: airtableSourceLabel(input.leadSource),
           Notes: notes,
+          ...(input.customerEmail ? { "Customer email": input.customerEmail.trim().toLowerCase() } : {}),
+          ...(awaitingDeposit ? { "Deposit required": true } : {}),
+          ...(input.holdExpiresIso ? { "Hold expires": input.holdExpiresIso } : {}),
+          ...(input.calendarEventId ? { "Calendar event ID": input.calendarEventId } : {}),
+          ...(input.bookingData ? { "Booking data": input.bookingData } : {}),
         },
         [
           { Source: FALLBACK_SOURCE },
@@ -319,7 +339,89 @@ export async function addAirtableBooking(input: LeadInput & {
           { Lead: undefined, Customer: undefined, Partners: undefined, "Referral code used": undefined },
         ],
       )
+    return created?.id || null
   } catch (err) {
     console.error("✗ Airtable booking sync failed:", err)
+    return null
   }
+}
+
+// ---------------------------------------------------------------------------
+// Jobs: read/update one booking (used by the down payment flow)
+// ---------------------------------------------------------------------------
+
+export type AirtableJob = { id: string; fields: Record<string, unknown> }
+
+export function airtableConfigured() {
+  return Boolean(config())
+}
+
+/** Reads one Jobs record by its record ID (recXXXXXXXXXXXXXX). */
+export async function getAirtableJob(recordId: string): Promise<AirtableJob | null> {
+  const cfg = config()
+  if (!cfg || !/^rec[A-Za-z0-9]{14}$/.test(recordId)) return null
+  const res = await request("GET", `${encodeURIComponent(cfg.jobsTable)}/${recordId}`)
+  if (!res.ok) {
+    console.error(`✗ Airtable ${cfg.jobsTable} read failed:`, res.status, JSON.stringify(res.data))
+    return null
+  }
+  return res.data as AirtableJob
+}
+
+/** Lists Jobs records matching an Airtable formula (up to `max`). */
+export async function listAirtableJobs(formula: string, max = 20): Promise<AirtableJob[]> {
+  const cfg = config()
+  if (!cfg) return []
+  const res = await request(
+    "GET",
+    `${encodeURIComponent(cfg.jobsTable)}?maxRecords=${max}&filterByFormula=${encodeURIComponent(formula)}`,
+  )
+  if (!res.ok) {
+    console.error(`✗ Airtable ${cfg.jobsTable} list failed:`, res.status, JSON.stringify(res.data))
+    return []
+  }
+  return ((res.data as { records?: AirtableJob[] }).records || []) as AirtableJob[]
+}
+
+/** Updates fields on one Jobs record. Returns true when Airtable accepted it. */
+export async function updateAirtableJob(recordId: string, fields: Record<string, unknown>) {
+  const cfg = config()
+  if (!cfg || !/^rec[A-Za-z0-9]{14}$/.test(recordId)) return false
+  const res = await request("PATCH", `${encodeURIComponent(cfg.jobsTable)}/${recordId}`, { fields, typecast: true })
+  if (!res.ok) console.error(`✗ Airtable ${cfg.jobsTable} update failed:`, res.status, JSON.stringify(res.data))
+  return res.ok
+}
+
+/**
+ * Attaches a file (e.g. the customer's payment screenshot) to a Jobs record.
+ * Uses Airtable's upload endpoint, which takes files up to 5 MB as base64.
+ */
+export async function uploadAirtableJobAttachment(
+  recordId: string,
+  fieldName: string,
+  file: { base64: string; contentType: string; filename: string },
+) {
+  const cfg = config()
+  if (!cfg || !/^rec[A-Za-z0-9]{14}$/.test(recordId)) return false
+  try {
+    const res = await fetch(
+      `https://content.airtable.com/v0/${cfg.baseId}/${recordId}/${encodeURIComponent(fieldName)}/uploadAttachment`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${cfg.token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType: file.contentType, file: file.base64, filename: file.filename }),
+        cache: "no-store",
+      },
+    )
+    if (!res.ok) console.error("✗ Airtable attachment upload failed:", res.status, await res.text().catch(() => ""))
+    return res.ok
+  } catch (err) {
+    console.error("✗ Airtable attachment upload failed:", err)
+    return false
+  }
+}
+
+/** Moves the person's Lead to Stage "Booked" (after their down payment is confirmed). */
+export async function markAirtableLeadBooked(input: LeadInput) {
+  await saveLead(input, { stage: "Booked" })
 }

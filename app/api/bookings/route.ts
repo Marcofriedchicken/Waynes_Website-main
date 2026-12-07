@@ -14,6 +14,19 @@ import {
   formatAppointmentTime,
   getSheetId,
 } from "@/lib/google-sheets"
+import { bookingNeedsDeposit, depositAmount, depositsApplyTo, HOLD_MINUTES } from "@/lib/deposit"
+import { PENDING_PREFIX, holdProperties, isExpiredHold, patchCalendarEvent, paymentToken, deleteCalendarEvent } from "@/lib/booking-hold"
+import { sendMail, ownerEmails as getOwnerEmails } from "@/lib/mailer"
+import {
+  depositRequestEmail,
+  ownerPendingEmail,
+  manilaShortLabel,
+  paymentLink,
+  reviewLink,
+  type StoredBooking,
+} from "@/lib/booking-emails"
+import { reviewToken } from "@/lib/booking-actions"
+import { getAirtableJob, airtableConfigured } from "@/lib/airtable"
 
 const defaultLogoUrl = "https://res.cloudinary.com/dbawywjzi/image/upload/f_auto,q_auto/w-logo_rsditi"
 
@@ -313,6 +326,17 @@ export async function POST(request: Request) {
       referralCodeConfirmed && calculatedPrices ? partnerCodeDiscount(subtotalAmount) : 0
     finalTotalAmount = subtotalAmount - discountAmount
     const discountLabel = `Partner discount (${PARTNER_CODE_DISCOUNT_PERCENT}%, code ${payload.referralCode})`
+
+    // Bookings with a promo pack, paint correction, ceramic, Interior Detail or
+    // Car Ceramic Booster need a 30% down payment before they're confirmed (lib/deposit.ts).
+    // Calendly bookings can't hold a slot here, so they keep the old instant flow.
+    const depositRequired =
+      !isCalendlyBooking &&
+      airtableConfigured() &&
+      depositsApplyTo(payload.customerEmail) &&
+      bookingNeedsDeposit(serviceTitles, addonNames)
+    const depositDue = depositRequired ? depositAmount(finalTotalAmount) : 0
+    const holdExpiresIso = new Date(Date.now() + HOLD_MINUTES * 60 * 1000).toISOString()
     const {
       SMTP_HOST,
       SMTP_PORT,
@@ -462,6 +486,7 @@ export async function POST(request: Request) {
       Boolean(process.env.GOOGLE_CALENDAR_ID)
 
     let eventLink: string | null = null
+    let calendarEventId: string | null = null
     if (hasGoogleConfig) {
       try {
         const calendarId = getCalendarId()
@@ -493,7 +518,8 @@ export async function POST(request: Request) {
           singleEvents: true,
           orderBy: 'startTime',
         })
-        const events = eventsResponse.data.items || []
+        // Slots held for an unpaid down payment that ran out don't count
+        const events = (eventsResponse.data.items || []).filter((event) => !isExpiredHold(event))
 
         const requestedHours = Math.ceil(totalDurationMinutes / 60)
         let isAvailable = true
@@ -522,8 +548,11 @@ export async function POST(request: Request) {
         const event = await calendar.events.insert({
           calendarId,
           requestBody: {
-            summary: `${payload.serviceTitle} - ${payload.customerName}`,
-            description: bookingText,
+            summary: `${depositRequired ? PENDING_PREFIX : ""}${payload.serviceTitle} - ${payload.customerName}`,
+            description: depositRequired
+              ? `${bookingText}\nDown payment due: ${currency(depositDue)} (waiting for payment)`
+              : bookingText,
+            ...(depositRequired ? { extendedProperties: holdProperties(holdExpiresIso) } : {}),
             start: {
               dateTime: startDateTime,
               timeZone: "Asia/Manila",
@@ -535,6 +564,7 @@ export async function POST(request: Request) {
           },
         })
         eventLink = event.data.htmlLink || null
+        calendarEventId = event.data.id || null
         console.log("✓ Google Calendar event created:", eventLink)
       } catch (calendarError) {
         const calendarErrorMsg = calendarError instanceof Error ? calendarError.message : "Unknown error"
@@ -546,6 +576,89 @@ export async function POST(request: Request) {
           ? "Calendly booking - Calendly handles the calendar event"
           : "⚠ Google Calendar not configured - skipping calendar sync",
       )
+    }
+
+    // ---- Down payment bookings: hold the slot, ask for payment, confirm later ----
+    if (depositRequired) {
+      const stored: StoredBooking = {
+        customerName: payload.customerName,
+        customerEmail: payload.customerEmail,
+        customerPhone: payload.customerPhone,
+        serviceTitle: payload.serviceTitle,
+        serviceTitles,
+        addons: payload.addons,
+        vehicle: payload.vehicle,
+        appointmentDate: payload.appointmentDate,
+        appointmentTime: payload.appointmentTime,
+        appointmentStartIso:
+          payload.appointmentStartIso ||
+          (hasSchedule ? new Date(`${payload.appointmentDate}T${payload.appointmentTime}:00+08:00`).toISOString() : null),
+        slotLabel,
+        durationLabel,
+        overnight: Boolean(payload.overnight),
+        subtotalAmount,
+        discountAmount,
+        discountLabel,
+        totalAmount: finalTotalAmount,
+        depositAmount: depositDue,
+        referralCode: payload.referralCode,
+        leadSource: payload.leadSource,
+      }
+
+      const jobId = await addAirtableBooking({
+        customerName: payload.customerName,
+        customerEmail: payload.customerEmail,
+        customerPhone: payload.customerPhone,
+        services: serviceTitles,
+        addons: payload.addons.map((a) => a.name.split("(")[0].trim()),
+        totalAmount: finalTotalAmount,
+        vehicle: payload.vehicle,
+        appointmentStartIso: stored.appointmentStartIso,
+        leadSource: payload.leadSource,
+        referralCode: payload.referralCode,
+        discountAmount,
+        depositRequired: true,
+        holdExpiresIso,
+        calendarEventId,
+        bookingData: JSON.stringify(stored),
+      })
+
+      if (!jobId) {
+        // Without the Airtable job there's no way to track the payment, so free the slot
+        if (calendarEventId) await deleteCalendarEvent(calendarEventId)
+        return NextResponse.json(
+          { error: "We couldn't save your booking just now. Please try again, or call us at 0917-376-3348." },
+          { status: 503 },
+        )
+      }
+
+      if (calendarEventId) await patchCalendarEvent(calendarEventId, { wdJobId: jobId })
+
+      const token = paymentToken(jobId)
+      const link = paymentLink(jobId, token)
+      const holdLabel = manilaShortLabel(holdExpiresIso)
+      const job = await getAirtableJob(jobId)
+      const jobNumber = (job?.fields["Job #"] as number | undefined) ?? null
+
+      const customerMail = depositRequestEmail(stored, link, holdLabel)
+      const ownerMail = ownerPendingEmail(stored, jobNumber, holdLabel, reviewLink(jobId, reviewToken(jobId)))
+      const [customerSent] = await Promise.all([
+        sendMail({ to: payload.customerEmail, ...customerMail }),
+        sendMail({ to: getOwnerEmails(), replyTo: payload.customerEmail, ...ownerMail }),
+      ])
+
+      return NextResponse.json({
+        ok: true,
+        depositRequired: true,
+        jobId,
+        jobNumber,
+        token,
+        totalAmount: finalTotalAmount,
+        depositAmount: depositDue,
+        holdExpiresIso,
+        emailSent: Boolean(customerSent),
+        scheduleLabel: hasSchedule ? slotLabel : null,
+      })
     }
 
     // Every address here gets the "New Booking" alert
