@@ -53,6 +53,8 @@ interface AddOnsSectionProps {
 export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
   const [addOns, setAddOns] = useState<AddOnItem[]>([])
   const [loading, setLoading] = useState(true)
+  const [hoveredId, setHoveredId] = useState<string | null>(null)
+  const [activeId, setActiveId] = useState<string | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -117,11 +119,15 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                 transition={{ duration: 0.5, delay: index * 0.05 }}
                 viewport={{ once: true }}
                 whileHover={{ scale: 1.02 }}
+                onMouseEnter={() => setHoveredId(addon.id)}
+                onMouseLeave={() => setHoveredId((id) => (id === addon.id ? null : id))}
+                onClick={() => setActiveId((id) => (id === addon.id ? null : addon.id))}
               >
                 {/* Gold glow border on hover (same as shop cards) */}
                 <div
-                  className="absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-20"
+                  className="absolute -inset-px rounded-2xl transition-opacity duration-150 pointer-events-none z-20"
                   style={{
+                    opacity: hoveredId === addon.id || activeId === addon.id ? 1 : 0,
                     boxShadow: "0 0 18px rgba(212, 168, 67, 0.35), 0 0 28px rgba(212, 168, 67, 0.2), inset 0 0 0 1px rgba(212, 168, 67, 0.75)",
                   }}
                 />
