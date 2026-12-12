@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useRef, useState } from "react"
 import { motion } from "framer-motion"
 import { Instagram } from "lucide-react"
 import { businessInfo } from "@/lib/site-info"
@@ -14,19 +15,73 @@ function TikTokIcon({ className = "w-4 h-4" }: { className?: string }) {
   )
 }
 
+// Only load a video's embed when its card is close to being seen: the section is
+// within ~800px of the screen vertically AND the card is within ~2 cards of the
+// visible part of the carousel. Instagram/TikTok embeds are heavy, so loading all
+// of them on page open slows the homepage down. Once loaded, a card stays loaded.
+function useNearView<T extends HTMLElement>() {
+  const ref = useRef<T>(null)
+  const [near, setNear] = useState(false)
+
+  useEffect(() => {
+    const card = ref.current
+    const track = card?.parentElement
+    if (!card || !track || near) return
+    if (typeof IntersectionObserver === "undefined") {
+      setNear(true)
+      return
+    }
+
+    let sectionNear = false
+    let cardNear = false
+    const check = () => {
+      if (sectionNear && cardNear) setNear(true)
+    }
+
+    const sectionObserver = new IntersectionObserver(
+      ([entry]) => {
+        sectionNear = entry.isIntersecting
+        check()
+      },
+      { rootMargin: "800px 0px" },
+    )
+    const cardObserver = new IntersectionObserver(
+      ([entry]) => {
+        cardNear = entry.isIntersecting
+        check()
+      },
+      { root: track, rootMargin: "0px 650px" },
+    )
+    sectionObserver.observe(track)
+    cardObserver.observe(card)
+    return () => {
+      sectionObserver.disconnect()
+      cardObserver.disconnect()
+    }
+  }, [near])
+
+  return { ref, near }
+}
+
 function VideoCard({ video }: { video: WorkVideo }) {
   const platform = video.platform === "instagram" ? "Instagram" : "TikTok"
+  const { ref, near } = useNearView<HTMLDivElement>()
   return (
-    <div className="snap-start shrink-0 w-[300px] rounded-2xl overflow-hidden border border-[#2A2A2A] bg-[#111111]">
-      <iframe
-        src={embedUrl(video)}
-        title={`Wayne's Detailing ${platform} video`}
-        className="w-full h-[540px] block bg-black"
-        loading="lazy"
-        scrolling="no"
-        allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
-        allowFullScreen
-      />
+    <div ref={ref} className="snap-start shrink-0 w-[300px] rounded-2xl overflow-hidden border border-[#2A2A2A] bg-[#111111]">
+      {near ? (
+        <iframe
+          src={embedUrl(video)}
+          title={`Wayne's Detailing ${platform} video`}
+          className="w-full h-[540px] block bg-black"
+          scrolling="no"
+          allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+          allowFullScreen
+        />
+      ) : (
+        <div className="w-full h-[540px] bg-[#0d0d0d] flex items-center justify-center" aria-hidden="true">
+          <div className="w-10 h-10 rounded-full border-2 border-white/10 border-t-[#D4A843] animate-spin" />
+        </div>
+      )}
       <a
         href={postUrl(video)}
         target="_blank"
