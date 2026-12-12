@@ -97,12 +97,12 @@ const yearRange = Array.from({ length: 30 }, (_, i) => (2026 - i).toString())
 // Which add-ons can go with which service (some are already included in a pack).
 // ("deluxe-interior-detail" is the slug of Interior Refresh.)
 const addOnVisibilityByService: Record<string, string[]> = {
-  "essential-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
-  "premium-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "interior-detail", "car-ceramic-booster"],
-  "bronze-pack": ["headlight-restoration", "engine-bay-cleaning", "water-spot-treatment", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
-  "silver-pack": ["headlight-restoration", "engine-bay-cleaning", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
-  "gold-pack": ["headlight-restoration", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
-  "paint-correction": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster"],
+  "essential-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster", "ceramic-coat"],
+  "premium-wash": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "water-spot-treatment", "interior-detail", "car-ceramic-booster", "ceramic-coat"],
+  "bronze-pack": ["headlight-restoration", "engine-bay-cleaning", "water-spot-treatment", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster", "ceramic-coat"],
+  "silver-pack": ["headlight-restoration", "engine-bay-cleaning", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster", "ceramic-coat"],
+  "gold-pack": ["headlight-restoration", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster", "ceramic-coat"],
+  "paint-correction": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail", "car-ceramic-booster", "ceramic-coat"],
   "ceramic-coating-3yr": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail"],
   "ceramic-coating-5yr": ["headlight-restoration", "engine-bay-cleaning", "back-to-zero", "deluxe-interior-detail", "interior-detail"],
 }

@@ -42,7 +42,7 @@ export const DEPOSIT_SERVICES = [
 ]
 
 /** Add-ons (special services) that need a down payment. */
-export const DEPOSIT_ADDONS = ["Interior Detail", "Car Ceramic Booster"]
+export const DEPOSIT_ADDONS = ["Interior Detail", "Car Ceramic Booster", "Ceramic Coat"]
 
 /** Minutes the customer has to send their payment reference before the slot is released. */
 export const HOLD_MINUTES = 30
