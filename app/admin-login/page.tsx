@@ -42,12 +42,15 @@ export default function AdminLoginPage() {
       <div className="w-full max-w-md">
         {/* Logo & Header */}
         <div className="text-center mb-8">
-          <div className="w-16 h-16 relative mx-auto mb-4">
+          <div className="mx-auto mb-6 w-60">
             <Image
-              src="/images/logo.png"
+              src="/images/logo-transparent.png"
               alt="Wayne's Detailing"
-              fill
-              className="object-contain"
+              width={616}
+              height={311}
+              priority
+              sizes="240px"
+              className="w-full h-auto"
             />
           </div>
           <h1 className="text-3xl font-black text-white mb-2">Admin Panel</h1>
