@@ -16,6 +16,7 @@ const addOnDescriptions: Record<string, string> = {
   "deluxe-interior-detail": "Quick interior refresh: vacuum, wipe-down of panels and dashboard, and cabin dressing.",
   "interior-detail": "Full deep clean of seats, carpets, headliner, panels and dashboard.",
   "car-ceramic-booster": "Tops up your paint's ceramic protection for extra gloss and water beading.",
+  "ceramic-coat": "A durable, glass-like shield to your paint that delivers deep, mirror-like gloss while repelling water, dirt, UV rays, and road grime.",
   "free-paint-check": "December promo: a free 10-minute check of your paint under a swirl light. No obligation.",
 }
 
