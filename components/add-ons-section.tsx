@@ -111,12 +111,20 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
             {addOns.map((addon, index) => (
               <motion.div
                 key={addon.id}
-                className="relative flex flex-col rounded-2xl border border-white/10 bg-[#141414] p-6 hover:border-[#D4A843]/60 transition-colors"
+                className="group relative flex flex-col rounded-2xl border border-white/10 bg-[#141414] p-6"
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: index * 0.05 }}
                 viewport={{ once: true }}
+                whileHover={{ scale: 1.02 }}
               >
+                {/* Gold glow border on hover (same as shop cards) */}
+                <div
+                  className="absolute -inset-px rounded-2xl opacity-0 group-hover:opacity-100 transition-opacity duration-150 pointer-events-none z-20"
+                  style={{
+                    boxShadow: "0 0 18px rgba(212, 168, 67, 0.35), 0 0 28px rgba(212, 168, 67, 0.2), inset 0 0 0 1px rgba(212, 168, 67, 0.75)",
+                  }}
+                />
                 {addon.promoDiscount && (
                   <PromoRibbon
                     title={addon.promoTitle || "SALE"}
