@@ -268,12 +268,13 @@ export default function AdminPricingPage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-10 h-10 relative">
+              <div className="w-12 h-12 relative rounded-lg overflow-hidden flex-shrink-0">
                 <Image
-                  src="/images/logo.png"
-                  alt="Wayne's Detailing"
+                  src="/images/w-logo-red.png"
+                  alt="Wayne's Detailing W mark"
                   fill
-                  className="object-contain"
+                  sizes="48px"
+                  className="object-cover"
                 />
               </div>
               <div>
