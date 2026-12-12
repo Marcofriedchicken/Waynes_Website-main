@@ -27,7 +27,7 @@ export function PromoSection() {
             </span>
 
             <h2 className="mt-5 text-3xl md:text-5xl font-black text-white">
-              <span className="text-[#ED0407]">50% OFF</span> Bronze, Silver &amp; Gold
+              <span className="text-[#ED0407]">50% OFF</span>{" "}Bronze, Silver &amp; Gold
             </h2>
             <p className="mt-4 text-white/70 max-w-2xl">
               A full interior and exterior detail at our San Miguel, Pasig shop, at half the usual price. Every pack
