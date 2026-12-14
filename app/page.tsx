@@ -63,7 +63,10 @@ export default function Home() {
         <PromoSection />
         <StatsBar />
         <ServicesSection onBookService={(id) => openBooking(id)} />
-        <AddOnsSection onBookAddOn={(id) => openBooking(undefined, id)} />
+        <AddOnsSection
+          onBookAddOn={(id) => openBooking(undefined, id)}
+          onBookService={(id) => openBooking(id)}
+        />
         <OurWorkSection />
         <WhyChooseUs />
         <TeamSection />

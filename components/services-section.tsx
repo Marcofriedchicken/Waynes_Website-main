@@ -228,11 +228,14 @@ export function ServicesSection({ onBookService }: ServicesSectionProps) {
     loadPricing()
   }, [])
 
-  const firstRowServices = services.filter((s) => ["essential-wash", "premium-wash"].includes(s.id))
-  const secondRowServices = services.filter((s) => ["bronze-pack", "silver-pack", "gold-pack"].includes(s.id))
-  const thirdRowServices = services.filter((s) =>
-    ["paint-correction", "ceramic-coating-3yr", "ceramic-coating-5yr"].includes(s.id),
-  )
+  // Row order on the page, left to right. Essential Wash and Premium Wash
+  // are shown in the Special Services section instead (add-ons-section.tsx).
+  const pickInOrder = (ids: string[]) =>
+    ids.map((id) => services.find((s) => s.id === id)).filter(Boolean) as any[]
+  const rows = [
+    pickInOrder(["paint-correction", "ceramic-coating-3yr", "ceramic-coating-5yr"]),
+    pickInOrder(["gold-pack", "silver-pack", "bronze-pack"]),
+  ]
 
   if (loading) {
     return (
@@ -268,86 +271,44 @@ export function ServicesSection({ onBookService }: ServicesSectionProps) {
         </motion.div>
 
         {/* Services Grid */}
-        <div className="mx-auto mb-8 grid max-w-5xl grid-cols-1 gap-8 md:grid-cols-2">
-          {firstRowServices.map((service, index) => {
-            const firstVehicleType = 'Compact/Hatch'
-            const promoInfo = service.apiPricing?.[firstVehicleType]
-            const originalPrice = service.apiPricing?.[firstVehicleType]?.price
+        {rows.map((rowServices, rowIndex) => {
+          const indexOffset = rows.slice(0, rowIndex).reduce((n, r) => n + r.length, 0)
+          return (
+            <div
+              key={rowIndex}
+              className={
+                rowIndex < rows.length - 1
+                  ? "mx-auto mb-8 grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3"
+                  : "mx-auto grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3"
+              }
+            >
+              {rowServices.map((service, index) => {
+                const firstVehicleType = 'Compact/Hatch'
+                const promoInfo = service.apiPricing?.[firstVehicleType]
+                const originalPrice = service.apiPricing?.[firstVehicleType]?.price
 
-            return (
-              <ServiceCard
-                key={service.id}
-                id={service.id}
-                title={service.title}
-                description={service.description}
-                price={service.price}
-                duration={service.duration}
-                image={service.image}
-                features={service.features}
-                onBook={() => onBookService(service.id)}
-                index={index}
-                promoDiscount={promoInfo?.active_promo_label}
-                originalPrice={originalPrice !== undefined && originalPrice !== null ? `₱${originalPrice.toLocaleString()}` : undefined}
-                promoTitle={promoInfo?.promo_label}
-                promoEndDate={promoInfo?.promo_end_date}
-              />
-            )
-          })}
-        </div>
-
-        <div className="mx-auto mb-8 grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
-          {secondRowServices.map((service, index) => {
-            const firstVehicleType = 'Compact/Hatch'
-            const promoInfo = service.apiPricing?.[firstVehicleType]
-            const originalPrice = service.apiPricing?.[firstVehicleType]?.price
-
-            return (
-              <ServiceCard
-                key={service.id}
-                id={service.id}
-                title={service.title}
-                description={service.description}
-                price={service.price}
-                duration={service.duration}
-                image={service.image}
-                features={service.features}
-                onBook={() => onBookService(service.id)}
-                index={firstRowServices.length + index}
-                promoDiscount={promoInfo?.active_promo_label}
-                originalPrice={originalPrice !== undefined && originalPrice !== null ? `₱${originalPrice.toLocaleString()}` : undefined}
-                promoTitle={promoInfo?.promo_label}
-                promoEndDate={promoInfo?.promo_end_date}
-              />
-            )
-          })}
-        </div>
-
-        <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
-          {thirdRowServices.map((service, index) => {
-            const firstVehicleType = 'Compact/Hatch'
-            const promoInfo = service.apiPricing?.[firstVehicleType]
-            const originalPrice = service.apiPricing?.[firstVehicleType]?.price
-
-            return (
-              <ServiceCard
-                key={service.id}
-                id={service.id}
-                title={service.title}
-                description={service.description}
-                price={service.price}
-                duration={service.duration}
-                image={service.image}
-                features={service.features}
-                onBook={() => onBookService(service.id)}
-                index={firstRowServices.length + secondRowServices.length + index}
-                promoDiscount={promoInfo?.active_promo_label}
-                originalPrice={originalPrice !== undefined && originalPrice !== null ? `₱${originalPrice.toLocaleString()}` : undefined}
-                promoTitle={promoInfo?.promo_label}
-                promoEndDate={promoInfo?.promo_end_date}
-              />
-            )
-          })}
-        </div>
+                return (
+                  <ServiceCard
+                    key={service.id}
+                    id={service.id}
+                    title={service.title}
+                    description={service.description}
+                    price={service.price}
+                    duration={service.duration}
+                    image={service.image}
+                    features={service.features}
+                    onBook={() => onBookService(service.id)}
+                    index={indexOffset + index}
+                    promoDiscount={promoInfo?.active_promo_label}
+                    originalPrice={originalPrice !== undefined && originalPrice !== null ? `₱${originalPrice.toLocaleString()}` : undefined}
+                    promoTitle={promoInfo?.promo_label}
+                    promoEndDate={promoInfo?.promo_end_date}
+                  />
+                )
+              })}
+            </div>
+          )
+        })}
       </div>
     </section>
   )

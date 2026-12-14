@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
-import { Plus, Clock } from "lucide-react"
+import { Plus, Clock, CalendarCheck } from "lucide-react"
 import { PromoRibbon } from "./promo-ribbon"
 import { addonNeedsDeposit, DEPOSIT_PERCENT, DEPOSIT_LABELS_PUBLIC } from "@/lib/deposit"
 
@@ -20,7 +20,26 @@ const addOnDescriptions: Record<string, string> = {
   "free-paint-check": "December promo: a free 10-minute check of your paint under a swirl light. No obligation.",
 }
 
+// Standalone washes shown first in this section. They are bookable services
+// (not add-ons), so their cards say "Starting at" and open booking with the
+// service selected. Prices come live from /api/pricing (Compact/Hatch size).
+const washCards: { id: string; name: string; description: string; durationMinutes: number }[] = [
+  {
+    id: "essential-wash",
+    name: "Essential Wash",
+    description: "A quick, high-quality exterior wash that strips away dirt and buildup for a crisp, spotless finish.",
+    durationMinutes: 35,
+  },
+  {
+    id: "premium-wash",
+    name: "Premium Wash",
+    description: "Full interior and exterior cleaning in one visit: everything in the Essential Wash plus an interior refresh.",
+    durationMinutes: 60,
+  },
+]
+
 export type AddOnItem = {
+  kind?: "service" | "addon"
   id: string
   name: string
   price: number
@@ -48,9 +67,10 @@ function formatPromoEndDate(endDate?: string | null) {
 
 interface AddOnsSectionProps {
   onBookAddOn: (addOnId: string) => void
+  onBookService: (serviceId: string) => void
 }
 
-export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
+export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps) {
   const [addOns, setAddOns] = useState<AddOnItem[]>([])
   const [loading, setLoading] = useState(true)
   const [hoveredId, setHoveredId] = useState<string | null>(null)
@@ -61,8 +81,26 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
       try {
         const res = await fetch("/api/pricing")
         const data = await res.json()
-        setAddOns(
-          (data.addOns || []).map((addon: any) => ({
+        const washes: AddOnItem[] = washCards.flatMap((wash) => {
+          const svc = (data.services || []).find((s: any) => s.slug === wash.id)
+          const pricing = svc?.prices?.["Compact/Hatch"]
+          if (!svc || !pricing) return []
+          return [{
+            kind: "service" as const,
+            id: wash.id,
+            name: wash.name,
+            price: pricing.effective_price ?? pricing.price ?? 0,
+            originalPrice: pricing.price,
+            durationMinutes: wash.durationMinutes,
+            promoDiscount: pricing.active_promo_label,
+            promoTitle: pricing.promo_label,
+            promoEndDate: pricing.promo_end_date,
+          }]
+        })
+        setAddOns([
+          ...washes,
+          ...(data.addOns || []).map((addon: any) => ({
+            kind: "addon" as const,
             id: addon.slug,
             name: addon.name,
             price: addon.effective_price ?? addon.price ?? 0,
@@ -75,7 +113,7 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
             promoTitle: addon.promo_label,
             promoEndDate: addon.promo_end_date,
           })),
-        )
+        ])
       } catch (err) {
         console.error("Failed to load add-ons:", err)
       } finally {
@@ -102,18 +140,18 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
             Special <span className="text-[#ED0407]">Services</span>
           </h2>
           <p className="text-white/50 max-w-2xl mx-auto">
-            Take your detail further. Add any of these to your service when you book.
+            Quick washes, plus extras you can add to any service when you book.
           </p>
         </motion.div>
 
         {loading ? (
           <div className="text-center text-white/50">Loading special services...</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="flex flex-wrap justify-center gap-6">
             {addOns.map((addon, index) => (
               <motion.div
                 key={addon.id}
-                className="group relative flex flex-col rounded-2xl border border-white/10 bg-[#141414] p-6"
+                className="group relative flex w-full flex-col rounded-2xl border border-white/10 bg-[#141414] p-6 sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] xl:w-[calc(25%-18px)]"
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5, delay: index * 0.05 }}
@@ -140,20 +178,28 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                 )}
                 <h3 className="text-xl font-bold text-white pr-16">{addon.name}</h3>
                 <p className="text-white/60 text-sm mt-2 flex-1">
-                  {addOnDescriptions[addon.id] || "Add this to any service when you book."}
+                  {addon.kind === "service"
+                    ? washCards.find((w) => w.id === addon.id)?.description
+                    : addOnDescriptions[addon.id] || "Add this to any service when you book."}
                 </p>
 
-                <div className="mt-5 flex items-end justify-between">
+                <div className="mt-5 flex flex-col gap-4">
                   <div>
-                    <div className="flex items-baseline gap-2">
+                    <div className="flex flex-wrap items-baseline gap-x-2 whitespace-nowrap">
                       {addon.promoDiscount && addon.originalPrice != null && addon.originalPrice !== addon.price && (
                         <span className="text-sm text-white/40 line-through">₱{addon.originalPrice.toLocaleString()}</span>
                       )}
-                      {addon.variesBySize && addon.price > 0 && (
-                        <span className="text-xs font-bold uppercase tracking-wider text-white/50">From</span>
+                      {addon.kind === "service" ? (
+                        <span className="text-xs font-bold uppercase tracking-wider text-white/50">Starting at</span>
+                      ) : (
+                        addon.variesBySize && addon.price > 0 && (
+                          <span className="text-xs font-bold uppercase tracking-wider text-white/50">From</span>
+                        )
                       )}
                       <span className="text-2xl font-black text-[#D4A843]">
-                        {addon.price === 0 ? "FREE" : `+₱${addon.price.toLocaleString()}`}
+                        {addon.kind === "service"
+                          ? `₱${addon.price.toLocaleString()}`
+                          : addon.price === 0 ? "FREE" : `+₱${addon.price.toLocaleString()}`}
                       </span>
                     </div>
                     {addon.durationMinutes > 0 && (
@@ -161,7 +207,7 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                         <Clock className="w-3.5 h-3.5" /> {formatDuration(addon.durationMinutes)}
                       </p>
                     )}
-                    {DEPOSIT_LABELS_PUBLIC && addonNeedsDeposit(addon.name) && (
+                    {addon.kind !== "service" && DEPOSIT_LABELS_PUBLIC && addonNeedsDeposit(addon.name) && (
                       <p className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-white/50">
                         {DEPOSIT_PERCENT}% down payment to book
                       </p>
@@ -169,10 +215,18 @@ export function AddOnsSection({ onBookAddOn }: AddOnsSectionProps) {
                   </div>
                   <button
                     type="button"
-                    onClick={() => onBookAddOn(addon.id)}
-                    className="inline-flex items-center gap-1 rounded-full bg-[#D4A843] px-5 py-2.5 text-sm font-bold text-gray-900 hover:bg-[#D4A843]/90 transition-colors"
+                    onClick={() => (addon.kind === "service" ? onBookService(addon.id) : onBookAddOn(addon.id))}
+                    className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-[#D4A843] px-5 py-2.5 text-sm font-bold text-gray-900 hover:bg-[#D4A843]/90 transition-colors"
                   >
-                    <Plus className="w-4 h-4" /> ADD & BOOK
+                    {addon.kind === "service" ? (
+                      <>
+                        <CalendarCheck className="w-4 h-4" /> BOOK NOW
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-4 h-4" /> ADD & BOOK
+                      </>
+                    )}
                   </button>
                 </div>
               </motion.div>
