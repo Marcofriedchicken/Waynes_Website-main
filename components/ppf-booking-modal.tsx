@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from "react"
 import { motion } from "framer-motion"
 import { Check, ChevronLeft, ChevronRight, X } from "lucide-react"
-import { addDays, BOOKING_WINDOW_DAYS, formatDateLong, formatTime12, Row, vehicleMakes, yearRange } from "./booking-modal"
+import { addDays, BOOKING_WINDOW_DAYS, formatDateLong, Row, vehicleMakes, yearRange } from "./booking-modal"
 import { getLeadSource } from "@/lib/lead-source"
 import {
   manilaToday,
   PPF_DROPOFF_TIME,
+  PPF_DROPOFF_WINDOW,
   PPF_DURATION_LABEL,
   PPF_PACKAGES,
   PPF_PHONE,
@@ -361,7 +362,7 @@ export function PpfBookingModal({ initialPackageId, onClose }: { initialPackageI
                 {dayStatus === "loading" && <p className="mt-1 text-gray-600">Checking this day…</p>}
                 {dayStatus === "open" && (
                   <p className="mt-1 text-emerald-700">
-                    Available. Drop off your car at {formatTime12(PPF_DROPOFF_TIME)}. The install takes 1 day.
+                    Available. Drop off your car from {PPF_DROPOFF_WINDOW}. The install takes 1 day.
                   </p>
                 )}
                 {dayStatus === "full" && <p className="mt-1 text-red-600">Fully booked. Please pick another date.</p>}
@@ -387,7 +388,7 @@ export function PpfBookingModal({ initialPackageId, onClose }: { initialPackageI
                 <Row label="Package" value={pkg.title} />
                 <Row label="Vehicle" value={[year, make, model].filter(Boolean).join(" ")} />
                 <Row label="Size" value={size ?? ""} />
-                <Row label="Drop-off" value={`${formatDateLong(date)} at ${formatTime12(PPF_DROPOFF_TIME)}`} />
+                <Row label="Drop-off" value={`${formatDateLong(date)}, ${PPF_DROPOFF_WINDOW}`} />
                 <Row label="Duration" value={PPF_DURATION_LABEL} />
                 <Row label="Phone" value={phone} />
                 <div className="flex justify-between border-t border-gray-200 pt-3 font-bold text-gray-900">

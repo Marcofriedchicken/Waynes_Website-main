@@ -3,7 +3,7 @@ import nodemailer from "nodemailer"
 import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
-import { findPpfByTitle, manilaToday, ppfPrice, PPF_DROPOFF_TIME, PPF_DURATION_LABEL, PPF_DURATION_MINUTES, PPF_SIZES } from "@/lib/ppf"
+import { findPpfByTitle, manilaToday, ppfPrice, PPF_DROPOFF_TIME, PPF_DROPOFF_WINDOW, PPF_DURATION_LABEL, PPF_DURATION_MINUTES, PPF_SIZES } from "@/lib/ppf"
 import { addAirtableBooking, airtableSourceLabel, checkPartnerCode } from "@/lib/airtable"
 import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import {
@@ -405,7 +405,9 @@ export async function POST(request: Request) {
         : "None"
 
     const slotLabel = hasSchedule
-      ? formatSlot(payload.appointmentDate, payload.appointmentTime)
+      ? ppf
+        ? `${formatAppointmentDate(payload.appointmentDate)}, drop-off ${PPF_DROPOFF_WINDOW}`
+        : formatSlot(payload.appointmentDate, payload.appointmentTime)
       : "Booked via Calendly (see your Calendly confirmation)"
     const sheetDate = hasSchedule ? formatAppointmentDate(payload.appointmentDate) : "Via Calendly"
     const sheetTime = hasSchedule ? formatAppointmentTime(payload.appointmentTime) : "Via Calendly"
