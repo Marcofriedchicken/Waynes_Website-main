@@ -38,7 +38,7 @@ export function PpfCard({ pkg, pricedServices, index, onBook }: PpfCardProps) {
       />
 
       {/* Tier, film brand and thickness */}
-      <div className="relative flex h-56 flex-col items-center justify-center gap-4 overflow-hidden rounded-t-2xl bg-gradient-to-b from-[#1d1d1d] to-[#111111] px-4">
+      <div className="relative flex flex-col items-center gap-4 overflow-hidden rounded-t-2xl bg-gradient-to-b from-[#1d1d1d] to-[#111111] px-4 pb-4 pt-8">
         <div
           className={`absolute inset-0 transition-opacity duration-300 ${lit ? "opacity-100" : "opacity-40"}`}
           style={{ background: `radial-gradient(circle at 50% 40%, ${accent}33 0%, transparent 65%)` }}
@@ -62,7 +62,7 @@ export function PpfCard({ pkg, pricedServices, index, onBook }: PpfCardProps) {
       </div>
 
       {/* Content */}
-      <div className="relative z-10 flex flex-1 flex-col p-6">
+      <div className="relative z-10 flex flex-1 flex-col p-6 pt-3">
         <p className="mb-3 text-base font-bold text-[#D4A843]">{pkg.tagline}</p>
         <p className="mb-5 text-sm leading-relaxed text-white/60">{pkg.description}</p>
 

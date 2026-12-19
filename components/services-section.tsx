@@ -256,10 +256,10 @@ export function ServicesSection({ onBookService, onBookPpf }: ServicesSectionPro
     ids.map((id) => services.find((s) => s.id === id)).filter(Boolean) as any[]
   const groups = [
     {
-      title: "Detailing and Ceramic",
+      title: "Detailing and Ceramic Packages",
       services: pickInOrder(["paint-correction", "ceramic-coating-3yr", "ceramic-coating-5yr"]),
     },
-    { title: "Promo Packages", services: pickInOrder(["gold-pack", "silver-pack", "bronze-pack"]) },
+    { title: "Special Service Packages", services: pickInOrder(["gold-pack", "silver-pack", "bronze-pack"]) },
   ]
 
   if (loading) {
