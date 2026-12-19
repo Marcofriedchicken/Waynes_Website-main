@@ -37,12 +37,19 @@ export function PpfCard({ pkg, pricedServices, index, onBook }: PpfCardProps) {
         style={{ boxShadow: `0 0 48px ${accent}88, 0 0 88px ${accent}55, inset 0 0 0 2px ${accent}` }}
       />
 
-      {/* Film brand */}
-      <div className="relative flex h-56 flex-col items-center justify-center gap-5 overflow-hidden rounded-t-2xl bg-gradient-to-b from-[#1d1d1d] to-[#111111] px-8">
+      {/* Tier, film brand and thickness */}
+      <div className="relative flex h-56 flex-col items-center justify-center gap-4 overflow-hidden rounded-t-2xl bg-gradient-to-b from-[#1d1d1d] to-[#111111] px-4">
         <div
           className={`absolute inset-0 transition-opacity duration-300 ${lit ? "opacity-100" : "opacity-40"}`}
           style={{ background: `radial-gradient(circle at 50% 40%, ${accent}33 0%, transparent 65%)` }}
         />
+        {/* Tier name sits above the brand so the order of the packages is clear */}
+        <h3
+          className="relative whitespace-nowrap text-center text-lg font-black uppercase tracking-[0.12em] text-[#ED0407] transition-colors duration-100 ease-out sm:text-xl"
+          style={lit ? { color: accent, textShadow: `0 0 16px ${accent}99` } : undefined}
+        >
+          {pkg.name}
+        </h3>
         <div className="relative flex items-center gap-3 transition-transform duration-200 ease-out group-hover:scale-105">
           <Image src={pkg.logo} alt={`${pkg.brand} logo`} width={690} height={178} className="h-12 w-auto object-contain" />
           {pkg.origin && (
@@ -56,13 +63,7 @@ export function PpfCard({ pkg, pricedServices, index, onBook }: PpfCardProps) {
 
       {/* Content */}
       <div className="relative z-10 flex flex-1 flex-col p-6">
-        <h3
-          className="mb-1 text-xl font-bold text-white transition-colors duration-100 ease-out md:text-2xl"
-          style={lit ? { color: accent, textShadow: `0 0 16px ${accent}99` } : undefined}
-        >
-          {pkg.name}
-        </h3>
-        <p className="mb-3 text-sm font-semibold text-[#D4A843]">{pkg.tagline}</p>
+        <p className="mb-3 text-base font-bold text-[#D4A843]">{pkg.tagline}</p>
         <p className="mb-5 text-sm leading-relaxed text-white/60">{pkg.description}</p>
 
         <ul className="mb-6 space-y-2.5">
