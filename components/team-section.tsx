@@ -44,10 +44,16 @@ const team: Member[] = [
     focus: ["Washes & details", "Interior cleaning", "Finishing"],
   },
   {
-    name: "Cess",
+    name: "Ru Ben",
     role: "Detailer",
-    bio: "Hands-on with every wash, detail and coating that comes through the shop. Cess makes sure no streak, water spot or dusty vent gets past inspection.",
-    focus: ["Washes & details", "Glass & trim", "Finishing"],
+    bio: "Hands-on from the first rinse to the final coat. Ru Ben handles washes, paint correction and ceramic coating.",
+    focus: ["Paint correction", "Washes", "Ceramic coating"],
+  },
+  {
+    name: "Maron",
+    role: "Detailer",
+    bio: "Takes cars from a fresh wash to corrected, ceramic-coated paint. Maron handles every step, whether it's a quick wash or a full coating.",
+    focus: ["Paint correction", "Washes", "Ceramic coating"],
   },
 ]
 
