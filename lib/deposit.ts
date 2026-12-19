@@ -34,9 +34,11 @@ export const DEPOSIT_SERVICES = [
   "Silver Pack",
   "Gold Pack",
   "Paint Correction",
+  "Diamond Graphene Ceramic",
+  "Titanium Graphene Ceramic",
+  // Older names of the two ceramic services
   "Diamond Ceramic",
   "Titanium Ceramic Shield",
-  // Older names of the two ceramic services
   "Ceramic Coating 3yr",
   "Ceramic Coating 5yr",
 ]

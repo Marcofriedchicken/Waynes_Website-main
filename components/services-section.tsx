@@ -136,7 +136,7 @@ const serviceMetadata = [
   },
   {
     id: "ceramic-coating-3yr",
-    title: "Diamond Ceramic",
+    title: "Diamond Graphene Ceramic",
     description:
       "Advanced coating combines graphene and ceramic technology to deliver superior results. Hydrophobic properties and enhanced 3-year paint protection. (8 hrs)",
     duration: "8 hrs",
@@ -154,7 +154,7 @@ const serviceMetadata = [
   },
   {
     id: "ceramic-coating-5yr",
-    title: "Titanium Ceramic Shield",
+    title: "Titanium Graphene Ceramic",
     description:
       "High-tech ceramic composite coating combines silicon dioxide (SiO2), SiN, and Polysilazane to give you durable hydrophobic 5-year ceramic protection. (8 hrs)",
     duration: "8 hrs",

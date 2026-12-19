@@ -98,8 +98,19 @@ const SERVICE_DURATIONS: Record<string, number> = {
   "Paint Correction": 120,
   "Ceramic Coating 3yr": 480,
   "Ceramic Coating 5yr": 480,
+  "Diamond Graphene Ceramic": 480,
+  "Titanium Graphene Ceramic": 480,
+  // Names used before Dec 2026, kept for existing bookings
   "Diamond Ceramic": 480,
   "Titanium Ceramic Shield": 480,
+}
+
+// Ceramic services are matched to their price by slug, so the old and new names both work
+const CERAMIC_SERVICE_SLUGS: Record<string, string> = {
+  "Diamond Graphene Ceramic": "ceramic-coating-3yr",
+  "Titanium Graphene Ceramic": "ceramic-coating-5yr",
+  "Diamond Ceramic": "ceramic-coating-3yr",
+  "Titanium Ceramic Shield": "ceramic-coating-5yr",
 }
 
 const ADDON_DURATIONS: Record<string, number> = {
@@ -141,7 +152,9 @@ async function calculateRealPrices(
     // Sum the price of every picked service for this vehicle type
     let servicePrice = 0
     for (const serviceTitle of serviceTitles) {
-      const service = pricingData.services.find((s: any) => s.name === serviceTitle)
+      const service = pricingData.services.find(
+        (s: any) => s.name === serviceTitle || s.slug === CERAMIC_SERVICE_SLUGS[serviceTitle]
+      )
       if (!service) {
         throw new Error(`Service not found: ${serviceTitle}`)
       }
