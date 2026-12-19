@@ -46,13 +46,13 @@ const team: Member[] = [
   {
     name: "Ru Ben",
     role: "Detailer",
-    bio: "One half of our detailing tag team. Ru Ben works side by side with Maron on washes, paint correction and ceramic coating.",
+    bio: "Hands-on from the first rinse to the final coat. Ru Ben handles washes, paint correction and ceramic coating.",
     focus: ["Paint correction", "Washes", "Ceramic coating"],
   },
   {
     name: "Maron",
     role: "Detailer",
-    bio: "The other half of the tag team. Maron pairs up with Ru Ben to take cars from a fresh wash to corrected, ceramic-coated paint.",
+    bio: "Takes cars from a fresh wash to corrected, ceramic-coated paint. Maron handles every step, whether it's a quick wash or a full coating.",
     focus: ["Paint correction", "Washes", "Ceramic coating"],
   },
 ]
