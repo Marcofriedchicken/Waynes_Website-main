@@ -24,6 +24,9 @@ export const POOLS = {
     capacity: 2,
     services: [
       "Paint Correction",
+      "Diamond Graphene Ceramic",
+      "Titanium Graphene Ceramic",
+      // Names used before Dec 2026, kept so existing bookings still block their slots
       "Diamond Ceramic",
       "Titanium Ceramic Shield",
       "Ceramic Coating 3yr",
@@ -73,6 +76,9 @@ export const SERVICE_DURATIONS: Record<string, number> = {
   "Paint Correction": 120,
   "Ceramic Coating 3yr": 480,
   "Ceramic Coating 5yr": 480,
+  "Diamond Graphene Ceramic": 480,
+  "Titanium Graphene Ceramic": 480,
+  // Names used before Dec 2026, kept for existing bookings
   "Diamond Ceramic": 480,
   "Titanium Ceramic Shield": 480,
 }
@@ -97,9 +103,14 @@ export function getPoolIdForService(serviceTitle: string): "A" | "B" | null {
 }
 
 export function isCeramicService(serviceTitle: string) {
-  return ["Diamond Ceramic", "Titanium Ceramic Shield", "Ceramic Coating 3yr", "Ceramic Coating 5yr"].includes(
-    serviceTitle,
-  )
+  return [
+    "Diamond Graphene Ceramic",
+    "Titanium Graphene Ceramic",
+    "Diamond Ceramic",
+    "Titanium Ceramic Shield",
+    "Ceramic Coating 3yr",
+    "Ceramic Coating 5yr",
+  ].includes(serviceTitle)
 }
 
 export function isPaintCorrection(serviceTitle: string) {

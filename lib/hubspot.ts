@@ -37,6 +37,9 @@ const SERVICE_MAP: Record<string, string> = {
   "Silver Pack": "silver_pack",
   "Gold Pack": "gold_pack",
   "Paint Correction": "paint_correction",
+  // HubSpot keeps its original option values for the renamed ceramic services
+  "Diamond Graphene Ceramic": "diamond_ceramic",
+  "Titanium Graphene Ceramic": "titanium_ceramic_shield",
   "Diamond Ceramic": "diamond_ceramic",
   "Titanium Ceramic Shield": "titanium_ceramic_shield",
 }
