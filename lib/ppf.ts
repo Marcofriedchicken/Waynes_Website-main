@@ -2,10 +2,11 @@
 // booking form and the booking APIs.
 //
 // PPF rules: full-body installs only, one package per booking, no add-ons, no
-// partner discount, no down payment, no same-day bookings. A car is dropped off
-// when the shop opens and takes a bay for the whole day.
+// partner discount, no down payment, no same-day bookings. Cars are dropped off
+// in the morning and take a bay for the whole day.
 
-export const PPF_DROPOFF_TIME = "07:00"
+export const PPF_DROPOFF_TIME = "07:00" // start of the calendar booking
+export const PPF_DROPOFF_WINDOW = "7:00 AM to 10:00 AM" // what customers are told
 export const PPF_DURATION_MINUTES = 720 // 7 AM - 7 PM, a full shop day
 export const PPF_DURATION_LABEL = "1 day (full body)"
 export const PPF_PHONE = "0917-376-3348"
