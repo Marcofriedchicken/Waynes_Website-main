@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import { ServiceCard } from "./service-card"
+import { PpfCard } from "./ppf-card"
+import { PPF_PACKAGES, PPF_PHONE } from "@/lib/ppf"
 
 // Static service metadata - prices will be fetched from API
 const serviceMetadata = [
@@ -178,16 +180,36 @@ const CERAMIC_SERVICE_IDS = new Set<string>(["ceramic-coating-3yr", "ceramic-coa
 
 interface ServicesSectionProps {
   onBookService: (serviceId: string) => void
+  onBookPpf: (packageId: string) => void
 }
 
-export function ServicesSection({ onBookService }: ServicesSectionProps) {
+function GroupHeader({ title, children }: { title: string; children?: React.ReactNode }) {
+  return (
+    <motion.div
+      className="mx-auto mb-8 max-w-6xl text-left"
+      initial={{ opacity: 0, x: -20 }}
+      whileInView={{ opacity: 1, x: 0 }}
+      transition={{ duration: 0.5 }}
+      viewport={{ once: true }}
+    >
+      <h3 className="text-2xl font-black uppercase tracking-wide text-white md:text-3xl">{title}</h3>
+      <div className="mt-3 h-1 w-16 rounded-full bg-[#ED0407]" />
+      {children}
+    </motion.div>
+  )
+}
+
+export function ServicesSection({ onBookService, onBookPpf }: ServicesSectionProps) {
   const [loading, setLoading] = useState(true)
+  const [pricedServices, setPricedServices] = useState<any[] | null>(null)
 
   useEffect(() => {
     async function loadPricing() {
       try {
         const res = await fetch('/api/pricing')
         const data = await res.json()
+
+        setPricedServices(data.services)
 
         // Merge API pricing with static metadata
         services = serviceMetadata.map(metadata => {
@@ -232,9 +254,12 @@ export function ServicesSection({ onBookService }: ServicesSectionProps) {
   // are shown in the Special Services section instead (add-ons-section.tsx).
   const pickInOrder = (ids: string[]) =>
     ids.map((id) => services.find((s) => s.id === id)).filter(Boolean) as any[]
-  const rows = [
-    pickInOrder(["paint-correction", "ceramic-coating-3yr", "ceramic-coating-5yr"]),
-    pickInOrder(["gold-pack", "silver-pack", "bronze-pack"]),
+  const groups = [
+    {
+      title: "Detailing and Ceramic",
+      services: pickInOrder(["paint-correction", "ceramic-coating-3yr", "ceramic-coating-5yr"]),
+    },
+    { title: "Promo Packages", services: pickInOrder(["gold-pack", "silver-pack", "bronze-pack"]) },
   ]
 
   if (loading) {
@@ -270,19 +295,36 @@ export function ServicesSection({ onBookService }: ServicesSectionProps) {
           </p>
         </motion.div>
 
-        {/* Services Grid */}
-        {rows.map((rowServices, rowIndex) => {
-          const indexOffset = rows.slice(0, rowIndex).reduce((n, r) => n + r.length, 0)
-          return (
-            <div
-              key={rowIndex}
-              className={
-                rowIndex < rows.length - 1
-                  ? "mx-auto mb-8 grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3"
-                  : "mx-auto grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3"
-              }
-            >
-              {rowServices.map((service, index) => {
+        {/* PPF packages: booked through their own form (ppf-booking-modal.tsx) */}
+        <div id="ppf" className="mb-20 scroll-mt-28">
+          <GroupHeader title="Paint Protection Film Packages">
+            <p className="mt-4 text-sm text-white/60">
+              Full-body installs. For partial coverage or special requests, call{" "}
+              <a href={`tel:${PPF_PHONE.replace(/-/g, "")}`} className="font-semibold text-[#D4A843] hover:underline">
+                {PPF_PHONE}
+              </a>
+              .
+            </p>
+          </GroupHeader>
+          <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
+            {PPF_PACKAGES.map((pkg, index) => (
+              <PpfCard
+                key={pkg.id}
+                pkg={pkg}
+                pricedServices={pricedServices}
+                index={index}
+                onBook={() => onBookPpf(pkg.id)}
+              />
+            ))}
+          </div>
+        </div>
+
+        {/* Other services */}
+        {groups.map((group, groupIndex) => (
+          <div key={group.title} className={groupIndex < groups.length - 1 ? "mb-20" : ""}>
+            <GroupHeader title={group.title} />
+            <div className="mx-auto grid max-w-6xl grid-cols-1 gap-8 md:grid-cols-2 xl:grid-cols-3">
+              {group.services.map((service, index) => {
                 const firstVehicleType = 'Compact/Hatch'
                 const promoInfo = service.apiPricing?.[firstVehicleType]
                 const originalPrice = service.apiPricing?.[firstVehicleType]?.price
@@ -298,7 +340,7 @@ export function ServicesSection({ onBookService }: ServicesSectionProps) {
                     image={service.image}
                     features={service.features}
                     onBook={() => onBookService(service.id)}
-                    index={indexOffset + index}
+                    index={index}
                     promoDiscount={promoInfo?.active_promo_label}
                     originalPrice={originalPrice !== undefined && originalPrice !== null ? `₱${originalPrice.toLocaleString()}` : undefined}
                     promoTitle={promoInfo?.promo_label}
@@ -307,8 +349,8 @@ export function ServicesSection({ onBookService }: ServicesSectionProps) {
                 )
               })}
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
     </section>
   )

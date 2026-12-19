@@ -1,4 +1,6 @@
 // Central services and scheduling configuration
+import { PPF_DURATION_MINUTES, PPF_TITLES } from "./ppf"
+
 export const TIMEZONE = "Asia/Manila"
 
 export const OPERATING_HOURS = {
@@ -31,6 +33,7 @@ export const POOLS = {
       "Titanium Ceramic Shield",
       "Ceramic Coating 3yr",
       "Ceramic Coating 5yr",
+      ...PPF_TITLES,
     ],
   },
 }
@@ -88,6 +91,7 @@ export function normalizeAddonName(addonName: string) {
 }
 
 export function getServiceDuration(serviceTitle: string) {
+  if (PPF_TITLES.includes(serviceTitle)) return PPF_DURATION_MINUTES
   return SERVICE_DURATIONS[serviceTitle] || 60
 }
 

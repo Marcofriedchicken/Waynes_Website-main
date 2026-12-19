@@ -3,6 +3,7 @@ import nodemailer from "nodemailer"
 import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
+import { findPpfByTitle, manilaToday, ppfPrice, PPF_DROPOFF_TIME, PPF_DURATION_LABEL, PPF_DURATION_MINUTES, PPF_SIZES } from "@/lib/ppf"
 import { addAirtableBooking, airtableSourceLabel, checkPartnerCode } from "@/lib/airtable"
 import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import {
@@ -131,6 +132,7 @@ function normalizeAddonName(addonName: string) {
 }
 
 function getServiceDuration(serviceTitle: string): number {
+  if (findPpfByTitle(serviceTitle)) return PPF_DURATION_MINUTES
   return SERVICE_DURATIONS[serviceTitle] || 60
 }
 
@@ -187,6 +189,23 @@ async function calculateRealPrices(
     // Fall back to client values if pricing fails
     return null
   }
+}
+
+/** PPF price: the admin pricing page's price when set, otherwise the one in lib/ppf.ts. */
+async function calculatePpfPrice(
+  ppf: NonNullable<ReturnType<typeof findPpfByTitle>>,
+  size: (typeof PPF_SIZES)[number]["size"],
+) {
+  let pricedServices: any[] | null = null
+  try {
+    const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    const res = await fetch(`${baseUrl}/api/pricing`, { cache: "no-store" })
+    if (res.ok) pricedServices = (await res.json()).services
+  } catch (err) {
+    console.error("PPF price lookup failed, using the default price:", err)
+  }
+  const price = ppfPrice(ppf, size, pricedServices)
+  return { servicePrice: price, totalAddonPrice: 0, totalAmount: price }
 }
 
 function overlaps(startA: string, endA: string, startB: string, endB: string) {
@@ -313,11 +332,24 @@ export async function POST(request: Request) {
     if (serviceTitles.length === 0 && payload.addons.length === 0) {
       return NextResponse.json({ error: "Pick at least one service or add-on." }, { status: 400 })
     }
-    const calculatedPrices = await calculateRealPrices(
-      serviceTitles,
-      payload.vehicle.type,
-      addonNames
-    )
+    // PPF has its own rules (lib/ppf.ts), checked here too so a request can't skip the form
+    const ppf = serviceTitles.map(findPpfByTitle).find(Boolean)
+    const ppfSize = PPF_SIZES.find((s) => payload.vehicle?.type?.startsWith(s.size))?.size
+    if (ppf) {
+      if (serviceTitles.length !== 1 || payload.addons.length > 0) {
+        return NextResponse.json({ error: "PPF packages are booked on their own, without add-ons." }, { status: 400 })
+      }
+      if (!ppfSize) {
+        return NextResponse.json({ error: "Please pick your vehicle size." }, { status: 400 })
+      }
+      if (isCalendlyBooking || payload.appointmentTime !== PPF_DROPOFF_TIME || payload.appointmentDate <= manilaToday()) {
+        return NextResponse.json({ error: "PPF can't be booked for the same day. Please pick another date." }, { status: 400 })
+      }
+      payload.serviceTitle = ppf.title
+    }
+    const calculatedPrices = ppf
+      ? await calculatePpfPrice(ppf, ppfSize!)
+      : await calculateRealPrices(serviceTitles, payload.vehicle.type, addonNames)
 
     // Use calculated prices if available, otherwise use payload values (with warning)
     let finalServicePrice = payload.serviceBasePrice
@@ -337,7 +369,7 @@ export async function POST(request: Request) {
     // have the discount taken off, so the discount is only applied to server prices.
     const subtotalAmount = finalTotalAmount
     const discountAmount =
-      referralCodeConfirmed && calculatedPrices ? partnerCodeDiscount(subtotalAmount) : 0
+      referralCodeConfirmed && calculatedPrices && !ppf ? partnerCodeDiscount(subtotalAmount) : 0
     finalTotalAmount = subtotalAmount - discountAmount
     const discountLabel = `Partner discount (${PARTNER_CODE_DISCOUNT_PERCENT}%, code ${payload.referralCode})`
 
@@ -382,7 +414,7 @@ export async function POST(request: Request) {
       .map((addon) => getAddonDuration(addon.name))
       .reduce((sum, minutes) => sum + minutes, 0)
     const totalDurationMinutes = serviceDuration + addOnDuration
-    const durationLabel = formatDuration(totalDurationMinutes)
+    const durationLabel = ppf ? PPF_DURATION_LABEL : formatDuration(totalDurationMinutes)
 
     const bookingText = [
       `Customer Name: ${payload.customerName || "N/A"}`,
@@ -392,7 +424,7 @@ export async function POST(request: Request) {
       `Vehicle: ${payload.vehicle.make} ${payload.vehicle.model || ""}`.trim(),
       `Year: ${payload.vehicle.year || "N/A"}`,
       `Service: ${payload.serviceTitle}`,
-      `Special services:\n${addonsText}`,
+      ppf ? null : `Special services:\n${addonsText}`,
       `Schedule: ${slotLabel}`,
       `Estimated Duration: ${durationLabel}`,
       payload.overnight ? `Overnight booking: Vehicle ready next day.` : null,
@@ -444,7 +476,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
-              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>
+              ${ppf ? "" : `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>`}
               ${payload.addons.length > 0 ? `<p style="margin:0 0 8px; white-space:pre-line; color:#FFFFFF;">${addonsText}</p>` : ""}
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Schedule:</strong> ${slotLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Estimated Time:</strong> ${durationLabel}</p>
@@ -480,7 +512,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
-              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>
+              ${ppf ? "" : `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>`}
               ${payload.addons.length > 0 ? `<p style="margin:0 0 8px; white-space:pre-line; color:#FFFFFF;">${addonsText}</p>` : ""}
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Schedule:</strong> ${slotLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Estimated Time:</strong> ${durationLabel}</p>
