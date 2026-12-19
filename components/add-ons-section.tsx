@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
-import { Plus, Clock, CalendarCheck } from "lucide-react"
+import { Clock, CalendarCheck } from "lucide-react"
 import { PromoRibbon } from "./promo-ribbon"
 import { addonNeedsDeposit, DEPOSIT_PERCENT, DEPOSIT_LABELS_PUBLIC } from "@/lib/deposit"
 
@@ -65,6 +65,11 @@ function formatPromoEndDate(endDate?: string | null) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(endDate))
 }
 
+/** True when the price depends on the vehicle size, so the card says "Starting at". */
+function pricesVary(prices: any) {
+  return new Set(Object.values(prices || {}).map((p: any) => p?.price)).size > 1
+}
+
 interface AddOnsSectionProps {
   onBookAddOn: (addOnId: string) => void
   onBookService: (serviceId: string) => void
@@ -91,6 +96,7 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
             name: wash.name,
             price: pricing.effective_price ?? pricing.price ?? 0,
             originalPrice: pricing.price,
+            variesBySize: pricesVary(svc.prices),
             durationMinutes: wash.durationMinutes,
             promoDiscount: pricing.active_promo_label,
             promoTitle: pricing.promo_label,
@@ -105,9 +111,7 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
             name: addon.name,
             price: addon.effective_price ?? addon.price ?? 0,
             originalPrice: addon.price,
-            variesBySize:
-              Boolean(addon.prices) &&
-              new Set(Object.values(addon.prices).map((p: any) => p?.price)).size > 1,
+            variesBySize: pricesVary(addon.prices),
             durationMinutes: addon.duration_minutes ?? 0,
             promoDiscount: addon.active_promo_label,
             promoTitle: addon.promo_label,
@@ -189,17 +193,11 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
                       {addon.promoDiscount && addon.originalPrice != null && addon.originalPrice !== addon.price && (
                         <span className="text-sm text-white/40 line-through">₱{addon.originalPrice.toLocaleString()}</span>
                       )}
-                      {addon.kind === "service" ? (
+                      {addon.variesBySize && addon.price > 0 && (
                         <span className="text-xs font-bold uppercase tracking-wider text-white/50">Starting at</span>
-                      ) : (
-                        addon.variesBySize && addon.price > 0 && (
-                          <span className="text-xs font-bold uppercase tracking-wider text-white/50">From</span>
-                        )
                       )}
                       <span className="text-2xl font-black text-[#D4A843]">
-                        {addon.kind === "service"
-                          ? `₱${addon.price.toLocaleString()}`
-                          : addon.price === 0 ? "FREE" : `+₱${addon.price.toLocaleString()}`}
+                        {addon.price === 0 ? "FREE" : `₱${addon.price.toLocaleString()}`}
                       </span>
                     </div>
                     {addon.durationMinutes > 0 && (
@@ -218,15 +216,7 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
                     onClick={() => (addon.kind === "service" ? onBookService(addon.id) : onBookAddOn(addon.id))}
                     className="inline-flex w-full items-center justify-center gap-1 rounded-full bg-[#D4A843] px-5 py-2.5 text-sm font-bold text-gray-900 hover:bg-[#D4A843]/90 transition-colors"
                   >
-                    {addon.kind === "service" ? (
-                      <>
-                        <CalendarCheck className="w-4 h-4" /> BOOK NOW
-                      </>
-                    ) : (
-                      <>
-                        <Plus className="w-4 h-4" /> ADD & BOOK
-                      </>
-                    )}
+                    <CalendarCheck className="w-4 h-4" /> BOOK NOW
                   </button>
                 </div>
               </motion.div>
