@@ -16,6 +16,7 @@ import { FindUsSection } from "@/components/find-us-section"
 import { ContactSection } from "@/components/contact-section"
 import { Footer } from "@/components/footer"
 import { BookingModal } from "@/components/booking-modal"
+import { PpfBookingModal } from "@/components/ppf-booking-modal"
 import { ContactModal } from "@/components/contact-modal"
 import { ContactModalProvider } from "@/hooks/use-contact-modal"
 import { BOOKING_HASH, OPEN_BOOKING_EVENT } from "@/lib/booking-events"
@@ -25,6 +26,9 @@ export default function Home() {
   const [selectedServiceId, setSelectedServiceId] = useState<string | undefined>()
   const [selectedAddOnId, setSelectedAddOnId] = useState<string | undefined>()
   const [selectedShopItemId, setSelectedShopItemId] = useState<string | undefined>()
+
+  // PPF packages have their own booking form
+  const [ppfPackageId, setPpfPackageId] = useState<string | null>(null)
 
   const openBooking = (serviceId?: string, addOnId?: string, shopItemId?: string) => {
     setSelectedServiceId(serviceId)
@@ -62,7 +66,7 @@ export default function Home() {
         <Hero onBookNow={() => openBooking()} />
         <PromoSection />
         <StatsBar />
-        <ServicesSection onBookService={(id) => openBooking(id)} />
+        <ServicesSection onBookService={(id) => openBooking(id)} onBookPpf={setPpfPackageId} />
         <AddOnsSection
           onBookAddOn={(id) => openBooking(undefined, id)}
           onBookService={(id) => openBooking(id)}
@@ -83,6 +87,7 @@ export default function Home() {
           initialAddOnId={selectedAddOnId}
           initialShopItemId={selectedShopItemId}
         />
+        {ppfPackageId && <PpfBookingModal initialPackageId={ppfPackageId} onClose={() => setPpfPackageId(null)} />}
         <ContactModal />
       </main>
     </ContactModalProvider>

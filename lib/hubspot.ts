@@ -1,6 +1,8 @@
 // Shared HubSpot helpers used by /api/leads (early lead capture)
 // and /api/bookings (confirmed Calendly booking -> deal).
 
+import { PPF_TITLES } from "./ppf"
+
 type HubSpotContactInput = {
   customerName: string
   customerEmail: string
@@ -157,6 +159,9 @@ export async function syncBookingToHubSpot(input: HubSpotDealInput) {
     // Add-ons-only bookings have no service, so the "service" field is left empty
     const isAddOnOnly = Array.isArray(input.serviceTitles) && input.serviceTitles.length === 0
     const firstService = input.serviceTitles?.[0] || input.serviceTitle
+    // HubSpot's "service" dropdown has no PPF options, and an unknown option makes it
+    // reject the whole deal. The package is in the deal name instead.
+    const skipServiceField = isAddOnOnly || PPF_TITLES.includes(firstService)
     const properties: Record<string, string | number> = {
       dealname: `${input.customerName} — ${input.serviceTitle}`,
       amount: input.totalAmount,
@@ -167,7 +172,7 @@ export async function syncBookingToHubSpot(input: HubSpotDealInput) {
       customer_phone: input.customerPhone,
       // HubSpot's "service" field holds one value, so it gets the first pick;
       // the deal name and "addons" field list everything.
-      ...(isAddOnOnly
+      ...(skipServiceField
         ? {}
         : { service: SERVICE_MAP[firstService] || firstService.toLowerCase().replace(/ /g, "_") }),
       addons: [

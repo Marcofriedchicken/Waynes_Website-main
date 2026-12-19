@@ -11,6 +11,7 @@ import {
   isCeramicService,
   isPaintCorrection,
 } from "@/lib/services.config"
+import { manilaToday, PPF_DROPOFF_TIME, PPF_TITLES } from "@/lib/ppf"
 import { isExpiredHold, releaseExpiredHolds } from "@/lib/booking-hold"
 import { syncManualStatusChanges } from "@/lib/booking-actions"
 
@@ -158,6 +159,15 @@ export async function GET(request: Request) {
 
     if (!date) {
       return NextResponse.json({ error: "Missing date query parameter." }, { status: 400 })
+    }
+
+    // PPF can't be booked for today (or a past date)
+    const isPpf = serviceTitles.some((t) => PPF_TITLES.includes(t))
+    if (isPpf && date <= manilaToday()) {
+      return NextResponse.json({
+        date,
+        slots: [{ time: PPF_DROPOFF_TIME, available: false, reason: "No same-day bookings" }],
+      })
     }
 
     // Total time = every picked service + every add-on

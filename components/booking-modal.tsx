@@ -13,7 +13,7 @@ import { addonNeedsDeposit, bookingNeedsDeposit, depositAmount, depositsApplyTo,
 import { DepositPayment, type DepositInfo } from "./deposit-payment"
 
 // How many days ahead customers can book
-const BOOKING_WINDOW_DAYS = 60
+export const BOOKING_WINDOW_DAYS = 60
 // Minimum notice before a same-day slot (minutes)
 const MIN_NOTICE_MINUTES = 30
 
@@ -43,18 +43,18 @@ function manilaNow() {
   return { date: `${v.year}-${v.month}-${v.day}`, minutes: Number(v.hour) * 60 + Number(v.minute) }
 }
 
-function addDays(dateStr: string, days: number) {
+export function addDays(dateStr: string, days: number) {
   const d = new Date(`${dateStr}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + days)
   return d.toISOString().slice(0, 10)
 }
 
-function formatTime12(time24: string) {
+export function formatTime12(time24: string) {
   const [h, m] = time24.split(":").map(Number)
   return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h >= 12 ? "PM" : "AM"}`
 }
 
-function formatDateLong(dateStr: string) {
+export function formatDateLong(dateStr: string) {
   return new Date(`${dateStr}T12:00:00Z`).toLocaleDateString("en-US", {
     weekday: "long",
     month: "long",
@@ -83,7 +83,7 @@ const stepTitles: Record<Step, { title: string; subtitle: string }> = {
   4: { title: "YOU'RE BOOKED", subtitle: "Complete" },
 }
 
-const vehicleMakes = [
+export const vehicleMakes = [
   "Select make", "Audi", "BMW", "Chevrolet", "Ford", "Honda", "Hyundai",
   "Isuzu", "Kia", "Mazda", "Mercedes-Benz", "Mitsubishi", "Nissan",
   "Subaru", "Suzuki", "Toyota", "Volkswagen", "Other",
@@ -92,7 +92,7 @@ const vehicleMakes = [
 const vehicleTypes: string[] = [...VEHICLE_TYPES]
 
 
-const yearRange = Array.from({ length: 30 }, (_, i) => (2026 - i).toString())
+export const yearRange = Array.from({ length: 30 }, (_, i) => (2026 - i).toString())
 
 // Which add-ons can go with which service (some are already included in a pack).
 // ("deluxe-interior-detail" is the slug of Interior Refresh.)
@@ -1248,7 +1248,7 @@ export function BookingModal({ isOpen, onClose, initialServiceId, initialAddOnId
   )
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+export function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between items-start gap-4">
       <span className="text-gray-500">{label}</span>
