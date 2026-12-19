@@ -4,6 +4,7 @@ import { Resend } from "resend"
 import { getCalendarClient, getCalendarId } from "@/lib/google-calendar"
 import { syncBookingToHubSpot } from "@/lib/hubspot"
 import { findPpfByTitle, manilaToday, ppfPrice, PPF_DROPOFF_TIME, PPF_DROPOFF_WINDOW, PPF_DURATION_LABEL, PPF_DURATION_MINUTES, PPF_SIZES } from "@/lib/ppf"
+import { VEHICLE_SIZE_LABELS } from "@/lib/services.config"
 import { addAirtableBooking, airtableSourceLabel, checkPartnerCode } from "@/lib/airtable"
 import { normalizeReferralCode, partnerCodeDiscount, PARTNER_CODE_DISCOUNT_PERCENT } from "@/lib/referral-code"
 import {
@@ -418,6 +419,16 @@ export async function POST(request: Request) {
     const totalDurationMinutes = serviceDuration + addOnDuration
     const durationLabel = ppf ? PPF_DURATION_LABEL : formatDuration(totalDurationMinutes)
 
+    // Prices depend on this, so it's shown in every email, e.g. "Medium (APV/AUV)".
+    // Only known sizes are shown, never free text from the request.
+    const vehicleType = payload.vehicle.type || ""
+    const ppfSizeRow = PPF_SIZES.find((s) => s.size === ppfSize)
+    const vehicleSizeLabel = ppf && ppfSizeRow
+      ? `${ppfSizeRow.size} (${ppfSizeRow.vehicles})`
+      : VEHICLE_SIZE_LABELS[vehicleType]
+        ? `${VEHICLE_SIZE_LABELS[vehicleType]} (${vehicleType})`
+        : "N/A"
+
     const bookingText = [
       `Customer Name: ${payload.customerName || "N/A"}`,
       `Customer Email: ${payload.customerEmail}`,
@@ -425,6 +436,7 @@ export async function POST(request: Request) {
       "",
       `Vehicle: ${payload.vehicle.make} ${payload.vehicle.model || ""}`.trim(),
       `Year: ${payload.vehicle.year || "N/A"}`,
+      `Vehicle size: ${vehicleSizeLabel}`,
       `Service: ${payload.serviceTitle}`,
       ppf ? null : `Special services:\n${addonsText}`,
       `Schedule: ${slotLabel}`,
@@ -477,6 +489,7 @@ export async function POST(request: Request) {
               <p style="margin:0 0 8px; color:#D4A843; font-size:12px; letter-spacing:0.08em; text-transform:uppercase;">Booking Summary</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
+              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle size:</strong> ${vehicleSizeLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
               ${ppf ? "" : `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>`}
               ${payload.addons.length > 0 ? `<p style="margin:0 0 8px; white-space:pre-line; color:#FFFFFF;">${addonsText}</p>` : ""}
@@ -513,6 +526,7 @@ export async function POST(request: Request) {
               ${payload.referralCode ? `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Referral code:</strong> ${payload.referralCode}</p>` : ""}
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle:</strong> ${payload.vehicle.make} ${payload.vehicle.model || ""}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Year:</strong> ${payload.vehicle.year || "N/A"}</p>
+              <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Vehicle size:</strong> ${vehicleSizeLabel}</p>
               <p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Service:</strong> ${payload.serviceTitle}</p>
               ${ppf ? "" : `<p style="margin:0 0 8px;"><strong style="color:#FFFFFF;">Special services:</strong> ${payload.addons.length > 0 ? "" : "None"}</p>`}
               ${payload.addons.length > 0 ? `<p style="margin:0 0 8px; white-space:pre-line; color:#FFFFFF;">${addonsText}</p>` : ""}
