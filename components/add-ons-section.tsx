@@ -44,6 +44,7 @@ export type AddOnItem = {
   name: string
   price: number
   originalPrice?: number
+  variesBySize?: boolean
   durationMinutes: number
   promoDiscount?: string | null
   promoTitle?: string | null
@@ -62,6 +63,11 @@ function formatDuration(totalMinutes: number) {
 function formatPromoEndDate(endDate?: string | null) {
   if (!endDate) return ""
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(endDate))
+}
+
+/** True when the price depends on the vehicle size, so the card says "Starting at". */
+function pricesVary(prices: any) {
+  return new Set(Object.values(prices || {}).map((p: any) => p?.price)).size > 1
 }
 
 interface AddOnsSectionProps {
@@ -90,6 +96,7 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
             name: wash.name,
             price: pricing.effective_price ?? pricing.price ?? 0,
             originalPrice: pricing.price,
+            variesBySize: pricesVary(svc.prices),
             durationMinutes: wash.durationMinutes,
             promoDiscount: pricing.active_promo_label,
             promoTitle: pricing.promo_label,
@@ -104,6 +111,7 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
             name: addon.name,
             price: addon.effective_price ?? addon.price ?? 0,
             originalPrice: addon.price,
+            variesBySize: pricesVary(addon.prices),
             durationMinutes: addon.duration_minutes ?? 0,
             promoDiscount: addon.active_promo_label,
             promoTitle: addon.promo_label,
@@ -185,7 +193,7 @@ export function AddOnsSection({ onBookAddOn, onBookService }: AddOnsSectionProps
                       {addon.promoDiscount && addon.originalPrice != null && addon.originalPrice !== addon.price && (
                         <span className="text-sm text-white/40 line-through">₱{addon.originalPrice.toLocaleString()}</span>
                       )}
-                      {addon.price > 0 && (
+                      {addon.variesBySize && addon.price > 0 && (
                         <span className="text-xs font-bold uppercase tracking-wider text-white/50">Starting at</span>
                       )}
                       <span className="text-2xl font-black text-[#D4A843]">
