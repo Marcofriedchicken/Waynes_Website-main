@@ -4,21 +4,8 @@ import { useEffect, useState } from "react"
 import { motion } from "framer-motion"
 import { Clock, CalendarCheck } from "lucide-react"
 import { PromoRibbon } from "./promo-ribbon"
+import { addOnDescriptions } from "@/lib/service-details"
 import { addonNeedsDeposit, DEPOSIT_PERCENT, DEPOSIT_LABELS_PUBLIC } from "@/lib/deposit"
-
-// Short descriptions shown on each card. Names, prices and durations
-// come live from /api/pricing (the admin pricing page).
-const addOnDescriptions: Record<string, string> = {
-  "headlight-restoration": "Removes yellowing and haze so your headlights look clear and shine brighter at night.",
-  "engine-bay-cleaning": "Safe degrease and dressing of the engine bay for a clean, like-new look under the hood.",
-  "back-to-zero": "Cabin sanitation that kills odors and germs on seats, vents and touch points.",
-  "water-spot-treatment": "Lifts stubborn mineral water spots from paint and glass.",
-  "deluxe-interior-detail": "Quick interior refresh: vacuum, wipe-down of panels and dashboard, and cabin dressing.",
-  "interior-detail": "Full deep clean of seats, carpets, headliner, panels and dashboard.",
-  "car-ceramic-booster": "Tops up your paint's ceramic protection for extra gloss and water beading.",
-  "ceramic-coat": "A durable, glass-like shield to your paint that delivers deep, mirror-like gloss while repelling water, dirt, UV rays, and road grime.",
-  "free-paint-check": "December promo: a free 10-minute check of your paint under a swirl light. No obligation.",
-}
 
 // Standalone washes shown first in this section. They are bookable services
 // (not add-ons), so their cards say "Starting at" and open booking with the

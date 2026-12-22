@@ -20,6 +20,7 @@ import { PpfBookingModal } from "@/components/ppf-booking-modal"
 import { ContactModal } from "@/components/contact-modal"
 import { ContactModalProvider } from "@/hooks/use-contact-modal"
 import { BOOKING_HASH, OPEN_BOOKING_EVENT } from "@/lib/booking-events"
+import { PPF_PACKAGES } from "@/lib/ppf"
 
 export default function Home() {
   const [isBookingOpen, setIsBookingOpen] = useState(false)
@@ -41,8 +42,16 @@ export default function Home() {
   // a link ending in #book opens it on arrival.
   useEffect(() => {
     const open = (event: Event) => {
-      const addOnId = (event as CustomEvent<{ addOnId?: string }>).detail?.addOnId
-      openBooking(undefined, typeof addOnId === "string" ? addOnId : undefined)
+      const { addOnId, serviceId } = (event as CustomEvent<{ addOnId?: string; serviceId?: string }>).detail || {}
+      // PPF packages have their own booking form
+      if (typeof serviceId === "string" && PPF_PACKAGES.some((p) => p.id === serviceId)) {
+        setPpfPackageId(serviceId)
+        return
+      }
+      openBooking(
+        typeof serviceId === "string" ? serviceId : undefined,
+        typeof addOnId === "string" ? addOnId : undefined,
+      )
     }
     window.addEventListener(OPEN_BOOKING_EVENT, open)
     if (window.location.hash === BOOKING_HASH) openBooking()
@@ -61,7 +70,7 @@ export default function Home() {
 
   return (
     <ContactModalProvider>
-      <main className="min-h-screen bg-[#0A0A0A]">
+      <main className="min-h-screen overflow-x-clip bg-[#0A0A0A]">
         <Navbar onBookNow={() => openBooking()} />
         <Hero onBookNow={() => openBooking()} />
         <PromoSection />

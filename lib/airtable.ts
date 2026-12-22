@@ -425,3 +425,67 @@ export async function uploadAirtableJobAttachment(
 export async function markAirtableLeadBooked(input: LeadInput) {
   await saveLead(input, { stage: "Booked" })
 }
+
+// ---------------------------------------------------------------------------
+// Leads from the customer chat (name + mobile number, no email)
+// ---------------------------------------------------------------------------
+
+export type ChatLeadInput = {
+  name: string
+  phone: string // 09XXXXXXXXX
+  vehicle?: string
+  interestedIn?: string[] // existing options of the "Interested in" field
+  notes: string
+}
+
+/**
+ * Saves a "please contact me" request from the website chat. Matched on phone
+ * number: a returning person gets a new note on their existing lead, and nothing
+ * else about them is changed. Returns null when it couldn't be saved.
+ */
+export async function saveAirtableChatLead(input: ChatLeadInput): Promise<"created" | "updated" | null> {
+  const cfg = config()
+  if (!cfg) return null
+  try {
+    const digits = input.phone.replace(/\D/g, "").slice(-10)
+    const formula = encodeURIComponent(`RIGHT(REGEX_REPLACE({Phone}&'','[^0-9]',''),10)='${digits}'`)
+    const res = await request("GET", `${encodeURIComponent(cfg.leadsTable)}?maxRecords=1&filterByFormula=${formula}`)
+    if (!res.ok) console.error(`✗ Airtable ${cfg.leadsTable} lookup failed:`, res.status, JSON.stringify(res.data))
+    const existing = res.ok
+      ? (res.data as { records?: { id: string; fields: Record<string, unknown> }[] }).records?.[0]
+      : undefined
+
+    if (existing) {
+      const oldNotes = typeof existing.fields.Notes === "string" ? existing.fields.Notes : ""
+      const saved = await writeRecord(
+        cfg.leadsTable,
+        existing.id,
+        {
+          Notes: [oldNotes, input.notes].filter(Boolean).join("\n\n"),
+          ...(!existing.fields.Vehicle && input.vehicle ? { Vehicle: input.vehicle } : {}),
+        },
+        [],
+      )
+      return saved ? "updated" : null
+    }
+
+    const created = await writeRecord(
+      cfg.leadsTable,
+      null,
+      {
+        Name: input.name,
+        Phone: input.phone,
+        Stage: "New",
+        Source: "Website chat",
+        Notes: input.notes,
+        ...(input.vehicle ? { Vehicle: input.vehicle } : {}),
+        ...(input.interestedIn?.length ? { "Interested in": input.interestedIn } : {}),
+      },
+      [{ Source: FALLBACK_SOURCE }, { "Interested in": undefined }],
+    )
+    return created ? "created" : null
+  } catch (err) {
+    console.error("✗ Airtable chat lead failed:", err)
+    return null
+  }
+}
