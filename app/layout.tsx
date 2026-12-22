@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from 'next/font/google'
 import { Analytics } from '@vercel/analytics/next'
 import './globals.css'
 import { LeadSourceTracker } from '@/components/lead-source-tracker'
+import { ChatWidget } from '@/components/chat-widget'
 
 const geist = Geist({ 
   subsets: ["latin"],
@@ -33,6 +34,7 @@ export default function RootLayout({
       <body className="font-sans antialiased bg-[#0A0A0A] text-white">
         <LeadSourceTracker />
         {children}
+        <ChatWidget />
         {process.env.NODE_ENV === 'production' && <Analytics />}
       </body>
     </html>
